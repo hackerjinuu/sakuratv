@@ -5,6 +5,7 @@ import { Menu, Flame, Clock, Layers, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { FaReddit, FaTelegramPlane} from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
+import Login from "./login";
 
 
 
@@ -37,6 +38,9 @@ export default function Home() {
             <Link href="/search">
               <Button variant="ghost" className="text-[#F1F1F1] hover:bg-[#26C6DA]/10">Search</Button>
             </Link>
+            
+          <Login />
+
 
             <Sheet>
               <SheetTrigger>
