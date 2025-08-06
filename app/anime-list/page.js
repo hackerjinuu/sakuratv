@@ -129,7 +129,7 @@ const FilterSidebar = ({ filters, setFilters }) => {
 
 const AnimeCard = ({ anime }) => (
     <div className="rounded-lg overflow-hidden group relative text-white">
-        <a href="#" className="absolute inset-0 z-10"></a>
+        <a href={`/anime-detail?id=${anime.id}`} className="absolute inset-0 z-10"></a>
         <img 
             src={anime.image} 
             alt={anime.title} 
