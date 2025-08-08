@@ -10,18 +10,19 @@ import {
   Menu, Moon, Sun, Globe, ChevronDown, Shuffle, History
 } from 'lucide-react';
 import Login from "./login/page";
+import { getAuthToken } from '@/lib/profileStore';
 
 // API Service Layer for backend integration
-// Updated API Service Layer for your data structure
 class ApiService {
   static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/anime';
 
   static async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint}`;
+    const token = getAuthToken();
     const config = {
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
+        ...(token && { 'Authorization': `Bearer ${token}` }),
         ...options.headers,
       },
       ...options,
@@ -194,190 +195,6 @@ class ApiService {
   }
 }
 
-// Updated Video Player API Service for your data structure
-class VideoPlayerApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/anime';
-
-  static async request(endpoint, options = {}) {
-    const url = `${this.baseUrl}${endpoint}`;
-    const config = {
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
-        ...options.headers,
-      },
-      ...options,
-    };
-
-    try {
-      const response = await fetch(url, config);
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      
-      const contentType = response.headers.get('content-type');
-      if (contentType && contentType.includes('application/json')) {
-        return await response.json();
-      }
-      return await response.text();
-    } catch (error) {
-      console.error('API request failed:', error);
-      throw error;
-    }
-  }
-
-  static async getAnimeDetails(animeId) {
-    try {
-      const data = await this.request(`/${animeId}`);
-      return this.normalizeAnimeData(data);
-    } catch (error) {
-      console.error('Failed to fetch anime details:', error);
-      throw error;
-    }
-  }
-
-  static async getEpisodes(animeId) {
-    try {
-      // Get anime details which includes episodes array
-      const data = await this.request(`/${animeId}`);
-      const episodes = data.episodes || [];
-      return episodes.map(episode => this.normalizeEpisodeData(episode, animeId));
-    } catch (error) {
-      console.error('Failed to fetch episodes:', error);
-      return [];
-    }
-  }
-
-  static async getVideoSources(animeId, episodeNumber) {
-    try {
-      // Get anime details first
-      const data = await this.request(`/${animeId}`);
-      const episode = data.episodes?.find(ep => ep.number === episodeNumber);
-      
-      if (!episode || !episode.video_url) {
-        throw new Error('Episode not found or no video URL');
-      }
-
-      // Return video sources based on your data structure
-      return {
-        sources: [
-          {
-            quality: '1080p',
-            url: episode.video_url,
-            server: 'Primary Server'
-          }
-        ],
-        subtitles: [
-          // Add subtitle URLs if you have them
-          // { language: 'English', url: episode.subtitle_url }
-        ]
-      };
-    } catch (error) {
-      console.error('Failed to fetch video sources:', error);
-      // Return fallback for testing
-      return {
-        sources: [
-          {
-            quality: '1080p',
-            url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-            server: 'Fallback Server'
-          }
-        ],
-        subtitles: []
-      };
-    }
-  }
-
-  static async updateWatchProgress(animeId, episodeNumber, currentTime, duration) {
-    try {
-      await this.request(`/${animeId}/episode/${episodeNumber}/progress`, {
-        method: 'POST',
-        body: JSON.stringify({ 
-          currentTime, 
-          duration,
-          progress: (currentTime / duration) * 100
-        }),
-      });
-    } catch (error) {
-      console.error('Failed to save watch progress:', error);
-    }
-  }
-
-  static async markEpisodeWatched(animeId, episodeNumber) {
-    try {
-      await this.request(`/${animeId}/episode/${episodeNumber}/watched`, {
-        method: 'POST',
-      });
-    } catch (error) {
-      console.error('Failed to mark episode as watched:', error);
-    }
-  }
-
-  static async getWatchProgress(animeId, episodeNumber) {
-    try {
-      const data = await this.request(`/${animeId}/episode/${episodeNumber}/progress`);
-      return data.currentTime || 0;
-    } catch (error) {
-      console.error('Failed to get watch progress:', error);
-      return 0;
-    }
-  }
-
-  static async addToWatchlist(animeId) {
-    try {
-      await this.request(`/${animeId}/watchlist`, {
-        method: 'POST',
-      });
-    } catch (error) {
-      console.error('Failed to add to watchlist:', error);
-    }
-  }
-
-  static async removeFromWatchlist(animeId) {
-    try {
-      await this.request(`/${animeId}/watchlist`, {
-        method: 'DELETE',
-      });
-    } catch (error) {
-      console.error('Failed to remove from watchlist:', error);
-    }
-  }
-
-  // Data normalization methods for your structure
-  static normalizeAnimeData(data) {
-    return {
-      id: data._id, // Using _id
-      title: data.title,
-      description: data.description,
-      totalEpisodes: data.episodes ? data.episodes.length : 0,
-      images: {
-        poster: data.poster_url, // Using poster_url
-        banner: data.banner_url || data.poster_url // Use banner_url if available, fallback to poster
-      },
-      rating: data.rating || 'N/A',
-      year: data.year || new Date().getFullYear(),
-      status: data.status || 'completed',
-      type: data.type || 'TV',
-      genres: data.genres || []
-    };
-  }
-
-  static normalizeEpisodeData(episode, animeId) {
-    return {
-      id: `${animeId}-${episode.number}`,
-      number: episode.number,
-      title: episode.title,
-      video_url: episode.video_url, // Keep original video_url
-      description: episode.description || `Episode ${episode.number}`,
-      duration: episode.duration || 1440, // 24 minutes in seconds
-      thumbnail: episode.thumbnail || `https://via.placeholder.com/300x169?text=Episode+${episode.number}`,
-      airDate: episode.airDate || new Date().toISOString(),
-      isWatched: episode.isWatched || false,
-      progress: episode.progress || 0
-    };
-  }
-}
-
 // Custom Hooks
 const useDebounce = (value, delay) => {
   const [debouncedValue, setDebouncedValue] = useState(value);
@@ -479,14 +296,14 @@ const AnimeCard = ({ anime, onAnimeClick, isInWatchlist, isInFavorites, onToggle
     >
       <div className="relative overflow-hidden rounded-lg mb-3 bg-gray-800">
         {!imageLoaded && (
-          <div className="w-full h-64 bg-[#18181B] animate-pulse flex items-center justify-center">
+          <div className="w-full h-56 sm:h-64 md:h-72 bg-[#18181B] animate-pulse flex items-center justify-center">
             <div className="w-8 h-8 border-2 border-gray-600 border-t-[#E50914] rounded-full animate-spin"></div>
           </div>
         )}
         <img
           src={getImageUrl(anime)}
           alt={getTitle(anime)}
-          className={`w-full h-64 object-cover group-hover:scale-105 transition-transform duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+          className={`w-full h-56 sm:h-64 md:h-72 object-cover group-hover:scale-105 transition-transform duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
           onLoad={() => setImageLoaded(true)}
           onError={(e) => {
             e.target.src = 'https://via.placeholder.com/300x400?text=No+Image';
@@ -618,7 +435,7 @@ const SearchPanel = ({ isOpen, onClose, onSearch }) => {
 
   return (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-start justify-center pt-[15vh]"
+      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-start justify-center pt-[10vh] sm:pt-[15vh]"
       onClick={onClose}
     >
       <div
@@ -739,7 +556,7 @@ const SearchPanel = ({ isOpen, onClose, onSearch }) => {
 const NotificationPanel = ({ isOpen, onClose, notifications }) => {
   if (!isOpen) return null;
   return (
-    <div className="absolute top-full right-0 mt-2 w-80 bg-[#18181B] border border-gray-700 rounded-lg shadow-xl z-40">
+    <div className="absolute top-full right-0 mt-2 w-72 sm:w-80 bg-[#18181B] border border-gray-700 rounded-lg shadow-xl z-40">
       <div className="p-4 border-b border-gray-700">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-white">Notifications</h3>
@@ -1043,9 +860,9 @@ const HomePage = () => {
       
       {/* Header */}
       <header className="bg-[#18181B] border-b border-gray-800 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-6 py-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-8">
+            <div className="flex items-center gap-4 md:gap-8">
               <div className="flex items-center gap-4">
                 <button 
                   onClick={() => setSidebarOpen(!sidebarOpen)} 
@@ -1053,26 +870,27 @@ const HomePage = () => {
                 >
                   <Menu className="w-6 h-6" />
                 </button>
-                <div className="text-[#E50914] font-bold text-2xl">sakuraTV</div>
+                <div className="text-[#E50914] font-bold text-xl sm:text-2xl">sakuraTV</div>
               </div>
               <nav className="hidden md:flex items-center gap-6">
-                <a href="/" className="text-gray-300 hover:text-white transition-colors">Home</a>
-                <a href="/anime-list" className="text-gray-300 hover:text-white">Anime List</a>
-                <a href="/help" className="text-gray-300 hover:text-white transition-colors">Help</a>
+                <a href="/" className="text-sm text-gray-300 hover:text-white transition-colors">Home</a>
+                <a href="/anime-list" className="text-sm text-gray-300 hover:text-white">Anime List</a>
+                <a href="/help" className="text-sm text-gray-300 hover:text-white transition-colors">Help</a>
               </nav>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 sm:gap-4">
               <button 
                 onClick={() => setSearchPanelOpen(true)} 
-                className="text-gray-400 hover:text-white transition-colors flex items-center gap-2"
+                className="text-gray-400 hover:text-white transition-colors flex items-center gap-2 p-2 rounded-md hover:bg-gray-700"
               >
                 <Search className="w-5 h-5" />
-                <span className="hidden lg:inline text-sm">Search (Ctrl+K)</span>
+                <span className="hidden lg:inline text-sm">Search...</span>
+                 <span className="hidden lg:inline text-xs text-gray-500 border border-gray-600 rounded px-1.5 py-0.5">Ctrl+K</span>
               </button>
               <div className="relative" ref={notificationRef}>
                 <button 
                   onClick={() => setNotificationPanelOpen(!notificationPanelOpen)} 
-                  className="text-gray-400 hover:text-white transition-colors relative"
+                  className="text-gray-400 hover:text-white transition-colors relative p-2 rounded-md hover:bg-gray-700"
                 >
                   <Bell className="w-5 h-5" />
                 </button>
@@ -1082,10 +900,10 @@ const HomePage = () => {
                   notifications={[]} 
                 />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="hidden sm:flex items-center gap-2">
                 <button 
                   onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} 
-                  className="text-gray-400 hover:text-white transition-colors"
+                  className="text-gray-400 hover:text-white transition-colors p-2 rounded-md hover:bg-gray-700"
                 >
                   {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
                 </button>
@@ -1098,7 +916,7 @@ const HomePage = () => {
 
       {/* Featured Section */}
       {featuredAnime && (
-        <section className="relative h-[500px] overflow-hidden">
+        <section className="relative h-[60vh] md:h-[500px] overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent z-10" />
           <img 
             src={featuredAnime.images?.banner || featuredAnime.banner || featuredAnime.images?.poster || featuredAnime.image} 
@@ -1109,38 +927,38 @@ const HomePage = () => {
             }}
           />
           <div className="absolute inset-0 z-20 flex items-center">
-            <div className="max-w-7xl mx-auto px-6 w-full">
-              <div className="max-w-2xl">
-                <h1 className="text-4xl lg:text-5xl font-bold mb-4">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 w-full">
+              <div className="max-w-md md:max-w-2xl">
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-4">
                   {featuredAnime.title || featuredAnime.name}
                 </h1>
-                <p className="text-gray-300 mb-6 leading-relaxed line-clamp-3">
+                <p className="text-gray-300 mb-6 leading-relaxed line-clamp-3 text-sm sm:text-base">
                   {featuredAnime.description || featuredAnime.synopsis || 'No description available.'}
                 </p>
-                <div className="flex items-center gap-4 mb-6">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-6">
                   <div className="flex items-center gap-2 text-sm text-gray-300">
                     <Star className="w-4 h-4 text-yellow-400 fill-current" />
                     <span>{featuredAnime.rating?.average || featuredAnime.score || featuredAnime.rating || 'N/A'}</span>
                   </div>
-                  <span className="text-gray-400">•</span>
+                  <span className="text-gray-400 hidden sm:inline">•</span>
                   <span className="text-sm text-gray-300">{featuredAnime.year || 'N/A'}</span>
-                  <span className="text-gray-400">•</span>
+                  <span className="text-gray-400 hidden sm:inline">•</span>
                   <span className="text-sm text-gray-300">{featuredAnime.type || 'TV'}</span>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2 sm:gap-4">
                   <button 
                     onClick={() => handleAnimeClick(featuredAnime)} 
-                    className="bg-[#E50914] hover:bg-red-700 text-white px-8 py-3 rounded-lg font-medium flex items-center gap-2 transition-colors"
+                    className="bg-[#E50914] hover:bg-red-700 text-white px-4 py-2 sm:px-8 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-sm sm:text-base"
                   >
                     <Play className="w-5 h-5" />
                     Watch Now
                   </button>
                   <button 
                     onClick={() => toggleWatchlist(featuredAnime.id || featuredAnime._id)}
-                    className="bg-gray-800 hover:bg-gray-700 text-white px-6 py-3 rounded-lg font-medium flex items-center gap-2 transition-colors"
+                    className="bg-gray-800/70 hover:bg-gray-700 text-white px-4 py-2 sm:px-6 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-sm sm:text-base"
                   >
                     <Plus className="w-5 h-5" />
-                    Add to List
+                    <span className="hidden sm:inline">Add to List</span>
                   </button>
                 </div>
               </div>
@@ -1150,7 +968,7 @@ const HomePage = () => {
       )}
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-6 py-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         {/* Error Display */}
         {error && (
           <div className="bg-red-900/20 border border-red-500/50 rounded-lg p-4 mb-8">
@@ -1162,8 +980,8 @@ const HomePage = () => {
         )}
 
         {/* Tab Navigation */}
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center gap-8 border-b border-gray-800">
+        <div className="mb-8 overflow-x-auto custom-scrollbar">
+          <div className="flex items-center gap-4 md:gap-8 border-b border-gray-800 whitespace-nowrap">
             <button 
               onClick={() => handleTabChange('trending')} 
               className={`pb-4 px-1 font-medium transition-colors ${activeTab === 'trending' ? 'text-[#E50914] border-b-2 border-[#E50914]' : 'text-gray-400 hover:text-white'}`}
@@ -1208,7 +1026,7 @@ const HomePage = () => {
           <LoadingSpinner />
         ) : currentData.length > 0 ? (
           <>
-            <div className='grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6'>
+            <div className='grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6'>
               {currentData.map((anime) => (
                 <AnimeCard 
                   key={anime.id || anime._id} 
@@ -1237,7 +1055,7 @@ const HomePage = () => {
 
       {/* Footer */}
       <footer className="bg-[#18181B] border-t border-gray-800 mt-16">
-        <div className="max-w-7xl mx-auto px-6 py-12 text-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 text-center">
           <p className="text-gray-500 text-sm">© 2025 sakuraTV. All rights reserved.</p>
         </div>
       </footer>
