@@ -245,14 +245,14 @@ const api = {
   getProfileStats: async () => {
     await new Promise(resolve => setTimeout(resolve, 1500));
     return {
-      watched: 127,
-      watchlist: 47,
-      avgRating: 8.7,
-      totalHours: 847,
-      reviewsWritten: 23,
-      genresExplored: 12,
-      completionRate: 85,
-      streak: 15
+      watched: 0,
+      watchlist: 0,
+      avgRating: 0,
+      totalHours: 0,
+      reviewsWritten: 0,
+      genresExplored: 0,
+      completionRate: 0,
+      streak: 0
     };
   },
   updateProfilePhoto: async (imageUrl) => {

@@ -1,282 +1,864 @@
-'use client';
-import React, { useState, useMemo, useEffect } from 'react';
+"use client";
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import dynamic from 'next/dynamic';
+import { useProfileStore } from '@/lib/profileStore'; // Zustand store import karein
+import Login from "../login/page"; // Login component import karein
 
-// --- Helper Data & Icons (Replace with API calls) ---
-const initialAnimeData = [
-    { id: 1, title: 'Attack on Titan', image: 'https://placehold.co/400x600/18181B/ffffff?text=Attack+on+Titan', score: 9.1, type: 'TV', status: 'Finished Airing', genre: 'Action, Dark Fantasy, Drama', episodes: 88 },
-    { id: 2, title: 'Jujutsu Kaisen', image: 'https://placehold.co/400x600/18181B/ffffff?text=Jujutsu+Kaisen', score: 8.7, type: 'TV', status: 'Currently Airing', genre: 'Action, Supernatural, School', episodes: 47 },
-    { id: 3, title: 'Fullmetal Alchemist: Brotherhood', image: 'https://placehold.co/400x600/18181B/ffffff?text=FMA', score: 9.2, type: 'TV', status: 'Finished Airing', genre: 'Action, Adventure, Fantasy', episodes: 64 },
-    { id: 4, title: 'Steins;Gate', image: 'https://placehold.co/400x600/18181B/ffffff?text=Steins;Gate', score: 9.1, type: 'TV', status: 'Finished Airing', genre: 'Sci-Fi, Thriller, Psychological', episodes: 24 },
-    { id: 5, title: 'Vinland Saga', image: 'https://placehold.co/400x600/18181B/ffffff?text=Vinland+Saga', score: 8.8, type: 'TV', status: 'Currently Airing', genre: 'Action, Adventure, Drama, Historical', episodes: 48 },
-    { id: 6, title: 'Mushoku Tensei: Jobless Reincarnation', image: 'https://placehold.co/400x600/18181B/ffffff?text=Mushoku+Tensei', score: 8.4, type: 'TV', status: 'Currently Airing', genre: 'Fantasy, Isekai, Drama', episodes: 48 },
-    { id: 7, title: 'Your Lie in April', image: 'https://placehold.co/400x600/18181B/ffffff?text=Your+Lie+in+April', score: 8.7, type: 'Movie', status: 'Finished Airing', genre: 'Drama, Music, Romance', episodes: 1 },
-    { id: 8, title: 'Spy x Family', image: 'https://placehold.co/400x600/18181B/ffffff?text=Spy+x+Family', score: 8.6, type: 'TV', status: 'Currently Airing', genre: 'Action, Comedy, Shounen', episodes: 37 },
-    { id: 9, title: 'Code Geass', image: 'https://placehold.co/400x600/18181B/ffffff?text=Code+Geass', score: 8.7, type: 'TV', status: 'Finished Airing', genre: 'Action, Mecha, Military, Sci-Fi', episodes: 50 },
-    { id: 10, title: 'Hunter x Hunter (2011)', image: 'https://placehold.co/400x600/18181B/ffffff?text=HxH', score: 9.0, type: 'TV', status: 'Finished Airing', genre: 'Action, Adventure, Fantasy, Shounen', episodes: 148 },
-    { id: 11, title: 'Demon Slayer: Kimetsu no Yaiba', image: 'https://placehold.co/400x600/18181B/ffffff?text=Demon+Slayer', score: 8.5, type: 'TV', status: 'Currently Airing', genre: 'Action, Demons, Historical, Shounen', episodes: 55 },
-    { id: 12, title: 'A Silent Voice', image: 'https://placehold.co/400x600/18181B/ffffff?text=A+Silent+Voice', score: 8.9, type: 'Movie', status: 'Finished Airing', genre: 'Drama, School, Shounen', episodes: 1 },
-    { id: 13, title: 'One Punch Man', image: 'https://placehold.co/400x600/18181B/ffffff?text=One+Punch+Man', score: 8.5, type: 'TV', status: 'Finished Airing', genre: 'Action, Comedy, Parody, Sci-Fi', episodes: 24 },
-    { id: 14, title: 'Haikyuu!!', image: 'https://placehold.co/400x600/18181B/ffffff?text=Haikyuu!!', score: 8.4, type: 'TV', status: 'Finished Airing', genre: 'Comedy, Sports, School, Shounen', episodes: 85 },
-    { id: 15, title: 'My Hero Academia', image: 'https://placehold.co/400x600/18181B/ffffff?text=MHA', score: 7.9, type: 'TV', status: 'Currently Airing', genre: 'Action, School, Shounen', episodes: 138 },
-];
+// API Configuration
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
-const allGenres = [...new Set(initialAnimeData.flatMap(a => a.genre.split(', ')))].sort();
-const animeTypes = ['TV', 'Movie', 'OVA', 'Special', 'ONA', 'Music'];
-const animeStatuses = ['Finished Airing', 'Currently Airing', 'Not Yet Aired'];
+// Custom Hooks
+const useDebounce = (value, delay) => {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+  
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedValue(value);
+    }, delay);
+    
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [value, delay]);
+  
+  return debouncedValue;
+};
 
-const StarIcon = ({ className }) => (
-    <svg className={className} fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
+// Components
+const LoadingSpinner = ({ size = 'md' }) => {
+  const sizeClasses = {
+    sm: 'w-4 h-4',
+    md: 'w-8 h-8',
+    lg: 'w-12 h-12'
+  };
+
+  return (
+    <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-[#E50914] ${sizeClasses[size]}`} />
+  );
+};
+
+const ErrorMessage = ({ message, onRetry }) => (
+  <div className="bg-red-900/20 border border-red-500/50 rounded-lg p-4 text-center">
+    <p className="text-red-400 mb-2">{message}</p>
+    {onRetry && (
+      <button
+        onClick={onRetry}
+        className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-md text-white text-sm transition-colors"
+      >
+        Retry
+      </button>
+    )}
+  </div>
 );
-
-const FilterSection = ({ title, children }) => (
-    <div className="py-4 border-b border-gray-700">
-        <h3 className="font-semibold mb-3 text-white text-md">{title}</h3>
-        {children}
-    </div>
-);
-
-// --- Reusable Components ---
 
 const Skeleton = ({ className }) => (
-    <div className={`animate-pulse rounded-md bg-gray-700/50 ${className}`} />
+  <div className={`animate-pulse rounded-md bg-gray-700/50 ${className}`} />
 );
 
 const SkeletonCard = () => (
-    <div className="rounded-lg overflow-hidden group relative text-white">
-        <Skeleton className="w-full h-72" />
-        <div className="p-4">
-            <Skeleton className="h-5 w-3/4 mb-3" />
-            <Skeleton className="h-4 w-1/2" />
-        </div>
+  <div className="rounded-lg overflow-hidden bg-[#18181B] border border-gray-700/30">
+    <Skeleton className="w-full h-72" />
+    <div className="p-4">
+      <Skeleton className="h-5 w-3/4 mb-3" />
+      <Skeleton className="h-4 w-1/2 mb-2" />
+      <Skeleton className="h-4 w-2/3" />
     </div>
+  </div>
 );
 
-const FilterSidebar = ({ filters, setFilters }) => {
-    const handleGenreChange = (genre) => {
-        const newGenres = filters.genres.includes(genre)
-            ? filters.genres.filter(g => g !== genre)
-            : [...filters.genres, genre];
-        setFilters({ ...filters, genres: newGenres });
-    };
-
-    return (
-        <aside className="w-full lg:w-64 xl:w-72 flex-shrink-0">
-            <div className="sticky top-24 bg-[#18181B] p-4 rounded-lg">
-                <h2 className="text-xl font-bold mb-2 text-white">Filters</h2>
-                
-                <FilterSection title="Search">
-                    <input
-                        type="text"
-                        placeholder="Search..."
-                        value={filters.searchTerm}
-                        onChange={e => setFilters({ ...filters, searchTerm: e.target.value })}
-                        className="w-full bg-gray-700/50 border border-gray-600 rounded-md py-2 px-3 focus:outline-none focus:ring-2 focus:ring-[#E50914] text-white placeholder-gray-400"
-                    />
-                </FilterSection>
-
-                <FilterSection title="Type">
-                    <div className="flex flex-wrap gap-2">
-                        {['All', ...animeTypes].map(type => (
-                            <button key={type} onClick={() => setFilters({...filters, type})} className={`px-3 py-1 text-sm rounded-md transition-colors ${filters.type === type ? 'bg-[#E50914] text-white' : 'bg-gray-700/60 hover:bg-gray-600/80 text-gray-300'}`}>
-                                {type}
-                            </button>
-                        ))}
-                    </div>
-                </FilterSection>
-
-                <FilterSection title="Status">
-                    <div className="flex flex-wrap gap-2">
-                         {['All', ...animeStatuses].map(status => (
-                            <button key={status} onClick={() => setFilters({...filters, status})} className={`px-3 py-1 text-sm rounded-md transition-colors ${filters.status === status ? 'bg-[#E50914] text-white' : 'bg-gray-700/60 hover:bg-gray-600/80 text-gray-300'}`}>
-                                {status}
-                            </button>
-                        ))}
-                    </div>
-                </FilterSection>
-
-                <FilterSection title="Min Score">
-                     <input
-                        type="range"
-                        min="0"
-                        max="10"
-                        step="0.1"
-                        value={filters.score}
-                        onChange={e => setFilters({...filters, score: parseFloat(e.target.value)})}
-                        className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-[#E50914]"
-                    />
-                    <div className="text-right text-sm text-gray-400 mt-1">{filters.score.toFixed(1)}</div>
-                </FilterSection>
-
-                <FilterSection title="Genres">
-                    <div className="space-y-2 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
-                        {allGenres.map(genre => (
-                            <label key={genre} className="flex items-center space-x-3 cursor-pointer group">
-                                <input
-                                    type="checkbox"
-                                    checked={filters.genres.includes(genre)}
-                                    onChange={() => handleGenreChange(genre)}
-                                    className="h-4 w-4 rounded bg-gray-700 border-gray-600 text-[#E50914] focus:ring-0 focus:ring-offset-0"
-                                />
-                                <span className="text-gray-300 group-hover:text-white transition-colors">{genre}</span>
-                            </label>
-                        ))}
-                    </div>
-                </FilterSection>
-            </div>
-        </aside>
-    );
-};
-
-const AnimeCard = ({ anime }) => (
-    <div className="rounded-lg overflow-hidden group relative text-white">
-        <a href={`/anime-detail?id=${anime.id}`} className="absolute inset-0 z-10"></a>
-        <img 
-            src={anime.image} 
-            alt={anime.title} 
-            className="w-full h-72 object-cover transition-transform duration-300 group-hover:scale-105"
-            onError={(e) => { e.target.onerror = null; e.target.src='https://placehold.co/400x600/18181B/ffffff?text=Error'; }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent"></div>
-        <div className="absolute bottom-0 left-0 p-4">
-            <h3 className="font-bold truncate text-lg">{anime.title}</h3>
-            <div className="flex items-center text-xs text-gray-400 mt-1 space-x-2">
-                <span>{anime.type}</span>
-                <span className="w-1 h-1 bg-gray-500 rounded-full"></span>
-                <span>{anime.episodes} eps</span>
-                <span className="w-1 h-1 bg-gray-500 rounded-full"></span>
-                <div className="flex items-center gap-1">
-                    <StarIcon className="w-3 h-3 text-yellow-500" />
-                    <span>{anime.score}</span>
-                </div>
-            </div>
-        </div>
-    </div>
+const StarIcon = ({ className, filled = true }) => (
+  <svg className={className} fill={filled ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 20 20">
+    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+  </svg>
 );
 
-const Pagination = ({ currentPage, totalPages, onPageChange }) => {
-    const pages = [...Array(totalPages).keys()].map(i => i + 1);
+const HeartIcon = ({ className, filled = false }) => (
+  <svg className={className} fill={filled ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+  </svg>
+);
 
-    return (
-        <nav className="flex justify-center items-center gap-2 mt-8 text-white">
-            <button onClick={() => onPageChange(currentPage - 1)} disabled={currentPage === 1} className="px-3 py-1 rounded-md bg-gray-800 hover:bg-[#E50914] disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-                Prev
-            </button>
-            {pages.map(page => (
-                <button key={page} onClick={() => onPageChange(page)} className={`w-8 h-8 rounded-md transition-colors ${currentPage === page ? 'bg-[#E50914] text-white' : 'bg-gray-800 hover:bg-gray-700'}`}>
-                    {page}
-                </button>
-            ))}
-            <button onClick={() => onPageChange(currentPage + 1)} disabled={currentPage === totalPages} className="px-3 py-1 rounded-md bg-gray-800 hover:bg-[#E50914] disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-                Next
-            </button>
-        </nav>
-    );
+const BookmarkIcon = ({ className, filled = false }) => (
+  <svg className={className} fill={filled ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+  </svg>
+);
+
+const FilterSection = ({ title, children, collapsible = false }) => {
+  const [isExpanded, setIsExpanded] = useState(!collapsible);
+
+  return (
+    <div className="py-4 border-b border-gray-700/50">
+      <div 
+        className={`flex justify-between items-center mb-3 ${collapsible ? 'cursor-pointer' : ''}`}
+        onClick={() => collapsible && setIsExpanded(!isExpanded)}
+      >
+        <h3 className="font-semibold text-white text-md">{title}</h3>
+        {collapsible && (
+          <svg 
+            className={`w-4 h-4 transform transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+            fill="none" 
+            stroke="currentColor" 
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        )}
+      </div>
+      {isExpanded && children}
+    </div>
+  );
 };
 
-/**
- * The main application component.
- */
-function App() {
-    const [filters, setFilters] = useState({
-        searchTerm: '',
-        type: 'All',
-        status: 'All',
-        genres: [],
-        score: 0,
-    });
-    const [currentPage, setCurrentPage] = useState(1);
-    const [isLoading, setIsLoading] = useState(true);
-    const itemsPerPage = 12;
+const GenreTag = ({ genre, isSelected, onClick }) => (
+  <button
+    onClick={() => onClick(genre)}
+    className={`px-3 py-1 text-sm rounded-full border transition-all duration-200 ${
+      isSelected
+        ? 'bg-[#E50914] border-[#E50914] text-white shadow-lg'
+        : 'bg-gray-800/50 border-gray-600 text-gray-300 hover:border-gray-500 hover:bg-gray-700/50'
+    }`}
+  >
+    {genre}
+  </button>
+);
 
-    // Simulate data fetching on initial load
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setIsLoading(false);
-        }, 1500); // Adjust time as needed
-        return () => clearTimeout(timer);
-    }, []);
+const SortOption = ({ value, label, currentSort, onSortChange }) => (
+  <button
+    onClick={() => onSortChange(value)}
+    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+      currentSort === value
+        ? 'bg-[#E50914] text-white'
+        : 'bg-gray-800/50 text-gray-300 hover:bg-gray-700/50'
+    }`}
+  >
+    {label}
+  </button>
+);
 
-    const filteredAnime = useMemo(() => {
-        return initialAnimeData
-            .filter(anime => anime.title.toLowerCase().includes(filters.searchTerm.toLowerCase()))
-            .filter(anime => filters.type === 'All' || anime.type === filters.type)
-            .filter(anime => filters.status === 'All' || anime.status === filters.status)
-            .filter(anime => anime.score >= filters.score)
-            .filter(anime => filters.genres.length === 0 || filters.genres.every(g => anime.genre.includes(g)));
-    }, [filters]);
+const AnimeCard = ({ anime }) => {
+  const { isLoggedIn, favorites, watchlist, toggleFavorites, toggleWatchlist } = useProfileStore();
+  const [imageError, setImageError] = useState(false);
+  const [loading, setLoading] = useState({ favorite: false, watchlist: false });
+  
+  const isFavorite = favorites.includes(anime._id);
+  const isInWatchlist = watchlist.includes(anime._id);
 
-    const totalPages = Math.ceil(filteredAnime.length / itemsPerPage);
-    const paginatedAnime = filteredAnime.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-
-    const handlePageChange = (page) => {
-        if (page > 0 && page <= totalPages) {
-            setCurrentPage(page);
-        }
-    };
+  const handleToggleFavorite = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isLoggedIn) return;
     
-    // Reset page to 1 when filters change
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [filters]);
+    setLoading(prev => ({ ...prev, favorite: true }));
+    try {
+      await toggleFavorites(anime._id);
+    } finally {
+      setLoading(prev => ({ ...prev, favorite: false }));
+    }
+  };
 
-    return (
-        <div className="bg-[#0B0B0B] min-h-screen text-gray-300 font-sans">
-            <style jsx global>{`
-                .custom-scrollbar::-webkit-scrollbar {
-                    width: 6px;
-                }
-                .custom-scrollbar::-webkit-scrollbar-track {
-                    background: #2d2d2d;
-                    border-radius: 10px;
-                }
-                .custom-scrollbar::-webkit-scrollbar-thumb {
-                    background: #555;
-                    border-radius: 10px;
-                }
-                .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-                    background: #777;
-                }
-            `}</style>
-            <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-20 border-b border-gray-800">
-                <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
-                    <a href="/" className="text-2xl font-bold text-[#E50914]">sakuraTV</a>
-                    {/* Add Nav Links here if needed */}
-                </div>
-            </header>
+  const handleToggleWatchlist = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isLoggedIn) return;
+    
+    setLoading(prev => ({ ...prev, watchlist: true }));
+    try {
+      await toggleWatchlist(anime._id);
+    } finally {
+      setLoading(prev => ({ ...prev, watchlist: false }));
+    }
+  };
 
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                <div className="flex flex-col lg:flex-row gap-8">
-                    {/* Sidebar */}
-                    <FilterSidebar filters={filters} setFilters={setFilters} />
+  const handleCardClick = () => {
+    if (typeof window !== 'undefined') {
+      window.open(`/anime-detail?id=${anime._id}`, '_blank');
+    }
+  };
 
-                    {/* Main Content */}
-                    <main className="flex-1">
-                        {isLoading ? (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-4 sm:gap-6">
-                                {[...Array(itemsPerPage)].map((_, index) => <SkeletonCard key={index} />)}
-                            </div>
-                        ) : paginatedAnime.length > 0 ? (
-                            <>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-4 sm:gap-6">
-                                    {paginatedAnime.map(anime => (
-                                        <AnimeCard key={anime.id} anime={anime} />
-                                    ))}
-                                </div>
-                                {totalPages > 1 && (
-                                    <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={handlePageChange} />
-                                )}
-                            </>
-                        ) : (
-                            <div className="text-center py-16 bg-[#18181B] rounded-lg">
-                                <p className="text-gray-400 text-lg">No anime found matching your criteria.</p>
-                                <p className="text-gray-500 text-sm mt-2">Try adjusting your filters.</p>
-                            </div>
-                        )}
-                    </main>
-                </div>
+  return (
+    <div className="group relative bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300 hover:shadow-xl hover:shadow-black/20 transform hover:-translate-y-1">
+      <div className="aspect-[3/4] relative overflow-hidden">
+        <img
+          src={imageError ? 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image' : anime.image_url}
+          alt={anime.title}
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          onError={() => setImageError(true)}
+          loading="lazy"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+        
+        {isLoggedIn && (
+          <div className="absolute top-3 right-3 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-x-2 group-hover:translate-x-0">
+            <button
+              onClick={handleToggleFavorite}
+              disabled={loading.favorite}
+              className="p-2 bg-black/70 backdrop-blur-sm rounded-full hover:bg-black/90 transition-colors disabled:opacity-50"
+              title={isFavorite ? 'Favorites se hatayein' : 'Favorites mein jodein'}
+            >
+              {loading.favorite ? (
+                <LoadingSpinner size="sm" />
+              ) : (
+                <HeartIcon className={`w-5 h-5 ${isFavorite ? 'text-red-500' : 'text-white'}`} filled={isFavorite} />
+              )}
+            </button>
+            <button
+              onClick={handleToggleWatchlist}
+              disabled={loading.watchlist}
+              className="p-2 bg-black/70 backdrop-blur-sm rounded-full hover:bg-black/90 transition-colors disabled:opacity-50"
+              title={isInWatchlist ? 'Watchlist se hatayein' : 'Watchlist mein jodein'}
+            >
+              {loading.watchlist ? (
+                <LoadingSpinner size="sm" />
+              ) : (
+                <BookmarkIcon className={`w-5 h-5 ${isInWatchlist ? 'text-yellow-500' : 'text-white'}`} filled={isInWatchlist} />
+              )}
+            </button>
+          </div>
+        )}
+
+        {anime.status && (
+          <div className="absolute top-3 left-3">
+            <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+              anime.status.toLowerCase().includes('airing') 
+                ? 'bg-green-600/90 text-white' 
+                : anime.status.toLowerCase().includes('finished')
+                ? 'bg-blue-600/90 text-white'
+                : 'bg-gray-600/90 text-white'
+            }`}>
+              {anime.status}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="p-4">
+        <h3 className="font-bold text-white text-lg leading-tight mb-2 line-clamp-2 group-hover:text-[#E50914] transition-colors">
+          {anime.title || anime.title_english || 'Unknown Title'}
+        </h3>
+        
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2 text-sm text-gray-400">
+            <span className="px-2 py-1 bg-gray-700/50 rounded text-xs">{anime.type || 'Unknown'}</span>
+            <span>{anime.episodes || '?'} eps</span>
+          </div>
+          
+          {anime.score && (
+            <div className="flex items-center gap-1">
+              <StarIcon className="w-4 h-4 text-yellow-500" />
+              <span className="text-yellow-500 font-semibold text-sm">{anime.score}</span>
             </div>
+          )}
         </div>
+
+        {Array.isArray(anime.genre) && anime.genre.length > 0 && (
+          <div className="flex flex-wrap gap-1 mb-3">
+            {anime.genre.slice(0, 3).map((genre, idx) => (
+              <span key={idx} className="px-2 py-1 bg-gray-700/30 text-gray-300 text-xs rounded">
+                {genre}
+              </span>
+            ))}
+            {anime.genre.length > 3 && (
+              <span className="px-2 py-1 bg-gray-700/30 text-gray-400 text-xs rounded">
+                +{anime.genre.length - 3}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between text-xs text-gray-500">
+          {anime.aired_from_year && <span>{anime.aired_from_year}</span>}
+          {anime.studio && <span className="truncate">{anime.studio}</span>}
+        </div>
+      </div>
+
+      <div 
+        className="absolute inset-0 cursor-pointer"
+        onClick={handleCardClick}
+      />
+    </div>
+  );
+};
+
+const Pagination = ({ currentPage, totalPages, onPageChange, totalResults }) => {
+  const getVisiblePages = () => {
+    const delta = 2;
+    const range = [];
+    const rangeWithDots = [];
+
+    for (let i = Math.max(2, currentPage - delta); i <= Math.min(totalPages - 1, currentPage + delta); i++) {
+      range.push(i);
+    }
+
+    if (currentPage - delta > 2) {
+      rangeWithDots.push(1, '...');
+    } else if (totalPages > 1) {
+      rangeWithDots.push(1);
+    }
+
+    rangeWithDots.push(...range);
+
+    if (currentPage + delta < totalPages - 1) {
+      rangeWithDots.push('...', totalPages);
+    } else if (totalPages > 1) {
+      rangeWithDots.push(totalPages);
+    }
+    
+    // Remove duplicates if range is small
+    return [...new Set(rangeWithDots)];
+  };
+
+  if (totalPages <= 1) return null;
+
+  return (
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-8">
+      <div className="text-sm text-gray-400">
+        showing {Math.min((currentPage - 1) * 20 + 1, totalResults)} to {Math.min(currentPage * 20, totalResults)} of {totalResults}
+      </div>
+      
+      <nav className="flex items-center gap-2">
+        <button
+          onClick={() => onPageChange(currentPage - 1)}
+          disabled={currentPage === 1}
+          className="px-3 py-2 rounded-md bg-gray-800 hover:bg-[#E50914] disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-white text-sm"
+        >
+          Pichla
+        </button>
+        
+        <div className="flex items-center gap-1">
+          {getVisiblePages().map((page, idx) => (
+            <button
+              key={idx}
+              onClick={() => typeof page === 'number' && onPageChange(page)}
+              disabled={page === '...'}
+              className={`w-10 h-10 rounded-md text-sm font-medium transition-colors ${
+                currentPage === page
+                  ? 'bg-[#E50914] text-white'
+                  : page === '...'
+                  ? 'text-gray-500 cursor-default'
+                  : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+              }`}
+            >
+              {page}
+            </button>
+          ))}
+        </div>
+        
+        <button
+          onClick={() => onPageChange(currentPage + 1)}
+          disabled={currentPage === totalPages}
+          className="px-3 py-2 rounded-md bg-gray-800 hover:bg-[#E50914] disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-white text-sm"
+        >
+          next
+        </button>
+      </nav>
+    </div>
+  );
+};
+
+const FilterSidebar = ({ filters, setFilters, genres, onSearch, isLoading }) => {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const handleGenreToggle = (genre) => {
+    const newGenres = filters.genres.includes(genre)
+      ? filters.genres.filter(g => g !== genre)
+      : [...filters.genres, genre];
+    setFilters({ ...filters, genres: newGenres });
+  };
+
+  const clearFilters = () => {
+    setFilters({
+      searchTerm: '',
+      type: 'All',
+      status: 'All',
+      genres: [],
+      score: 0,
+      year: ''
+    });
+  };
+
+  return (
+    <aside className={`transition-all duration-300 ${isCollapsed ? 'w-16' : 'w-full lg:w-80'} flex-shrink-0`}>
+      <div className="sticky top-24 bg-[#18181B] rounded-xl border border-gray-700/50 overflow-hidden">
+        <div className="p-4 border-b border-gray-700/50 flex items-center justify-between">
+          <h2 className={`font-bold text-white ${isCollapsed ? 'hidden' : 'text-xl'}`}>Filters</h2>
+          <button
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            className="lg:hidden p-2 hover:bg-gray-700/50 rounded-lg transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
+
+        {!isCollapsed && (
+          <div className="p-4 space-y-0">
+            <FilterSection title="Search">
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Anime titles search karein..."
+                  value={filters.searchTerm}
+                  onChange={(e) => setFilters({ ...filters, searchTerm: e.target.value })}
+                  className="w-full bg-gray-800/50 border border-gray-600 rounded-lg py-3 px-4 pr-10 focus:outline-none focus:ring-2 focus:ring-[#E50914] focus:border-transparent text-white placeholder-gray-400"
+                />
+                <button
+                  onClick={onSearch}
+                  disabled={isLoading}
+                  className="absolute right-2 top-1/2 transform -translate-y-1/2 p-2 hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50"
+                >
+                  {isLoading ? <LoadingSpinner size="sm" /> : (
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  )}
+                </button>
+              </div>
+            </FilterSection>
+
+            <FilterSection title="Type">
+              <div className="flex flex-wrap gap-2">
+                {['All', 'TV', 'Movie', 'OVA', 'ONA', 'Special'].map(type => (
+                  <button
+                    key={type}
+                    onClick={() => setFilters({ ...filters, type })}
+                    className={`px-3 py-2 text-sm rounded-lg transition-colors ${
+                      filters.type === type
+                        ? 'bg-[#E50914] text-white'
+                        : 'bg-gray-800/50 hover:bg-gray-700/50 text-gray-300 border border-gray-600'
+                    }`}
+                  >
+                    {type}
+                  </button>
+                ))}
+              </div>
+            </FilterSection>
+
+            <FilterSection title="Status">
+              <div className="flex flex-wrap gap-2">
+                {['All', 'Finished Airing', 'Currently Airing', 'Not yet aired'].map(status => (
+                  <button
+                    key={status}
+                    onClick={() => setFilters({ ...filters, status })}
+                    className={`px-3 py-2 text-sm rounded-lg transition-colors ${
+                      filters.status === status
+                        ? 'bg-[#E50914] text-white'
+                        : 'bg-gray-800/50 hover:bg-gray-700/50 text-gray-300 border border-gray-600'
+                    }`}
+                  >
+                    {status}
+                  </button>
+                ))}
+              </div>
+            </FilterSection>
+
+            <FilterSection title="Saal">
+              <input
+                type="number"
+                placeholder="e.g. 2024"
+                min="1960"
+                max={new Date().getFullYear() + 1}
+                value={filters.year}
+                onChange={(e) => setFilters({ ...filters, year: e.target.value })}
+                className="w-full bg-gray-800/50 border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-[#E50914] text-white placeholder-gray-400"
+              />
+            </FilterSection>
+
+            <FilterSection title="Minimum Score">
+              <div className="space-y-2">
+                <input
+                  type="range"
+                  min="0"
+                  max="10"
+                  step="0.1"
+                  value={filters.score}
+                  onChange={(e) => setFilters({ ...filters, score: parseFloat(e.target.value) })}
+                  className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-[#E50914]"
+                />
+                <div className="flex justify-between text-sm text-gray-400">
+                  <span>0</span>
+                  <span className="font-semibold text-white">{filters.score.toFixed(1)}</span>
+                  <span>10</span>
+                </div>
+              </div>
+            </FilterSection>
+
+            <FilterSection title="Genres" collapsible>
+              <div className="space-y-3 max-h-64 overflow-y-auto custom-scrollbar">
+                <div className="flex flex-wrap gap-2">
+                  {genres.slice(0, 20).map(({ name }) => (
+                    <GenreTag
+                      key={name}
+                      genre={name}
+                      isSelected={filters.genres.includes(name)}
+                      onClick={handleGenreToggle}
+                    />
+                  ))}
+                </div>
+                {genres.length > 20 && (
+                  <details className="group">
+                    <summary className="cursor-pointer text-[#E50914] hover:text-red-400 text-sm">
+                      Show all genres ({genres.length - 20} more)
+                    </summary>
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      {genres.slice(20).map(({ name }) => (
+                        <GenreTag
+                          key={name}
+                          genre={name}
+                          isSelected={filters.genres.includes(name)}
+                          onClick={handleGenreToggle}
+                        />
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </div>
+            </FilterSection>
+
+            <div className="pt-4">
+              <button
+                onClick={clearFilters}
+                className="w-full px-4 py-2 bg-gray-700/50 hover:bg-gray-600/50 text-gray-300 rounded-lg transition-colors border border-gray-600"
+              >
+                Remove All Filters
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+};
+
+const ViewToggle = ({ view, setView }) => (
+  <div className="flex items-center bg-gray-800/50 rounded-lg p-1 border border-gray-600">
+    <button
+      onClick={() => setView('grid')}
+      className={`p-2 rounded-md transition-colors ${
+        view === 'grid' ? 'bg-[#E50914] text-white' : 'text-gray-400 hover:text-gray-200'
+      }`}
+      title="Grid View"
+    >
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+      </svg>
+    </button>
+    <button
+      onClick={() => setView('list')}
+      className={`p-2 rounded-md transition-colors ${
+        view === 'list' ? 'bg-[#E50914] text-white' : 'text-gray-400 hover:text-gray-200'
+      }`}
+      title="List View"
+    >
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+      </svg>
+    </button>
+  </div>
+);
+
+// Header Component
+const Header = () => {
+  return (
+    <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
+        <div className="flex items-center gap-8">
+          <a href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
+            sakuraTV
+          </a>
+          <nav className="hidden md:flex items-center gap-6">
+            <a href="/" className="text-gray-300 hover:text-white transition-colors">Home</a>
+            <a href="/anime-list" className="text-[#E50914] font-medium">Browse</a>
+            <a href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</a>
+          </nav>
+        </div>
+        
+        <div className="flex items-center gap-4">
+          <Login />
+        </div>
+      </div>
+    </header>
+  );
+};
+
+// Main Component
+function AnimeListPage() {
+  const [animeList, setAnimeList] = useState([]);
+  const [genres, setGenres] = useState([]);
+  const [filters, setFilters] = useState({
+    searchTerm: '',
+    type: 'All',
+    status: 'All',
+    genres: [],
+    score: 0,
+    year: ''
+  });
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalResults: 0
+  });
+  const [sortBy, setSortBy] = useState('popularity');
+  const [view, setView] = useState('grid');
+  const [initialLoad, setInitialLoad] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const { token } = useProfileStore();
+  const debouncedSearchTerm = useDebounce(filters.searchTerm, 500);
+
+  const request = useCallback(async (url, options = {}) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const headers = {
+        'Content-Type': 'application/json',
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...options.headers
+      };
+
+      const response = await fetch(`${API_BASE_URL}${url}`, {
+        ...options,
+        headers
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      return data;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  const fetchAnime = useCallback(async (page = 1, searchTerm = '') => {
+    try {
+      const params = new URLSearchParams({
+        page: page.toString(),
+        limit: '20'
+      });
+
+      if (searchTerm) params.append('q', searchTerm);
+      if (filters.type !== 'All') params.append('type', filters.type);
+      if (filters.status !== 'All') params.append('status', filters.status);
+      if (filters.genres.length > 0) params.append('genre', filters.genres.join(','));
+      if (filters.score > 0) params.append('score', filters.score.toString());
+      if (filters.year) params.append('year', filters.year);
+
+      let endpoint = '/anime/search';
+      
+      if (!searchTerm && filters.type === 'All' && filters.status === 'All' && filters.genres.length === 0 && filters.score === 0) {
+        switch (sortBy) {
+          case 'popularity': endpoint = '/anime/popular'; break;
+          case 'score': endpoint = '/anime/top-rated'; break;
+          case 'latest': endpoint = '/anime/latest'; break;
+          default: endpoint = '/anime/trending';
+        }
+      }
+
+      const data = await request(`${endpoint}?${params}`);
+      
+      if (data.success) {
+        setAnimeList(data.results || []);
+        setPagination(data.pagination || { currentPage: page, totalPages: 1, totalResults: 0 });
+      } else {
+        setAnimeList([]);
+        setPagination({ currentPage: 1, totalPages: 1, totalResults: 0 });
+      }
+    } catch (err) {
+      console.error('Anime fetch karte waqt error:', err);
+    } finally {
+      setInitialLoad(false);
+    }
+  }, [request, filters, sortBy]);
+
+  const fetchGenres = useCallback(async () => {
+    try {
+      const data = await request('/anime/genres');
+      setGenres(data || []);
+    } catch (err) {
+      console.error('Genres fetch karte waqt error:', err);
+    }
+  }, [request]);
+
+  useEffect(() => {
+    fetchGenres();
+  }, [fetchGenres]);
+
+  useEffect(() => {
+    fetchAnime(1, debouncedSearchTerm);
+  }, [debouncedSearchTerm, filters, sortBy, fetchAnime]);
+
+  const handleSearch = () => {
+    setPagination(prev => ({ ...prev, currentPage: 1 }));
+    fetchAnime(1, filters.searchTerm);
+  };
+
+  const handlePageChange = (page) => {
+    setPagination(prev => ({ ...prev, currentPage: page }));
+    fetchAnime(page, filters.searchTerm);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const activeFiltersCount = useMemo(() => {
+    let count = 0;
+    if (filters.type !== 'All') count++;
+    if (filters.status !== 'All') count++;
+    if (filters.genres.length > 0) count++;
+    if (filters.score > 0) count++;
+    if (filters.year) count++;
+    return count;
+  }, [filters]);
+
+  if (initialLoad) {
+    return (
+      <div className="bg-[#0B0B0B] min-h-screen">
+        <Header />
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="flex flex-col lg:flex-row gap-8">
+            <div className="w-full lg:w-80 flex-shrink-0">
+              <div className="bg-[#18181B] rounded-xl border border-gray-700/50 p-4">
+                <Skeleton className="h-6 w-24 mb-4" />
+                <div className="space-y-4">
+                  {[...Array(5)].map((_, i) => (
+                    <div key={i}>
+                      <Skeleton className="h-4 w-20 mb-2" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="flex-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+                {[...Array(20)].map((_, i) => <SkeletonCard key={i} />)}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     );
+  }
+
+  return (
+    <div className="bg-[#0B0B0B] min-h-screen text-gray-300">
+      <style jsx global>{`
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #2d2d2d; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #555; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #777; }
+        .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      `}</style>
+
+      <Header />
+
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex flex-col lg:flex-row gap-8">
+          <FilterSidebar
+            filters={filters}
+            setFilters={setFilters}
+            genres={genres}
+            onSearch={handleSearch}
+            isLoading={loading}
+          />
+
+          <main className="flex-1">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+              <div>
+                <h1 className="text-2xl font-bold text-white mb-2">
+                  Find Any Anime
+                  {activeFiltersCount > 0 && (
+                    <span className="ml-3 px-2 py-1 bg-[#E50914]/20 text-[#E50914] text-sm rounded-full">
+                      {activeFiltersCount} filter{activeFiltersCount > 1 ? 's' : ''} active
+                    </span>
+                  )}
+                </h1>
+                {pagination.totalResults > 0 && (
+                  <p className="text-gray-400">
+                    {pagination.totalResults.toLocaleString()} Anime found
+                  </p>
+                )}
+              </div>
+              
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-gray-400 hidden sm:block">Sort by:</span>
+                  <div className="flex flex-wrap gap-2">
+                    <SortOption value="trending" label="Trending" currentSort={sortBy} onSortChange={setSortBy} />
+                    <SortOption value="popularity" label="Popular" currentSort={sortBy} onSortChange={setSortBy} />
+                    <SortOption value="score" label="Top Rated" currentSort={sortBy} onSortChange={setSortBy} />
+                    <SortOption value="latest" label="Latest" currentSort={sortBy} onSortChange={setSortBy} />
+                  </div>
+                </div>
+                
+                <ViewToggle view={view} setView={setView} />
+              </div>
+            </div>
+
+            {error && <ErrorMessage message={error} onRetry={() => fetchAnime(pagination.currentPage, filters.searchTerm)} />}
+            {loading && !initialLoad && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+                {[...Array(20)].map((_, i) => <SkeletonCard key={i} />)}
+              </div>
+            )}
+            {!loading && !error && (
+              <>
+                {animeList.length > 0 ? (
+                  <>
+                    <div className={`grid gap-6 ${
+                      view === 'grid' 
+                        ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5'
+                        : 'grid-cols-1 md:grid-cols-2'
+                    }`}>
+                      {animeList.map(anime => <AnimeCard key={anime._id} anime={anime} />)}
+                    </div>
+
+                    <Pagination
+                      currentPage={pagination.currentPage}
+                      totalPages={pagination.totalPages}
+                      totalResults={pagination.totalResults}
+                      onPageChange={handlePageChange}
+                    />
+                  </>
+                ) : (
+                  <div className="text-center py-16 bg-[#18181B] rounded-xl border border-gray-700/50">
+                    <div className="max-w-md mx-auto">
+                      <svg className="w-16 h-16 text-gray-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                      </svg>
+                      <h3 className="text-xl font-semibold text-white mb-2">Koi anime nahi mila</h3>
+                      <p className="text-gray-400 mb-4">Aapke search criteria se milta julta koi anime nahi mila.</p>
+                      <button onClick={clearFilters} className="mt-6 px-6 py-3 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium">
+                        Filters Hatayein
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
 }
 
-export default App;
+export default dynamic(() => Promise.resolve(AnimeListPage), {
+  ssr: false,
+  loading: () => (
+    <div className="bg-[#0B0B0B] min-h-screen flex items-center justify-center">
+      <div className="flex items-center gap-3">
+        <div className="animate-spin rounded-full border-2 border-gray-300 border-t-[#E50914] w-8 h-8"></div>
+        <span className="text-gray-400">Loading...</span>
+      </div>
+    </div>
+  )
+});

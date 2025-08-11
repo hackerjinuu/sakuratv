@@ -1,20 +1,11 @@
 'use client';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  Play, Pause, Volume2, VolumeX, Maximize2, Minimize2,
-  SkipBack, SkipForward, Settings, Subtitles, Download,
-  Heart, Bookmark, Share2, ChevronLeft, ChevronRight,
-  ThumbsUp, MessageCircle, Star, Clock, Calendar,
-  Grid3X3, List, Eye, Users, Zap, AlertCircle, CheckCircle,
-  Menu, Bell, Sun, Moon, Search, Filter, X, Plus
-} from 'lucide-react';
-import Login from "../login/page";
-import { getAuthToken } from '@/lib/profileStore';
+import { ChevronLeft, ChevronRight, CheckCircle, AlertCircle, Play, Heart, MessageCircle, Settings, Users, Mic, Star, Send, ThumbsUp, ThumbsDown, MoreHorizontal, Flag, Server } from 'lucide-react';
+import { getAuthToken, useProfileStore } from '@/lib/profileStore';
 
-// Updated Video Player API Service for your data structure
 class VideoPlayerApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/anime';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
   static async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint}`;
@@ -22,312 +13,190 @@ class VideoPlayerApiService {
     const config = {
       headers: {
         'Content-Type': 'application/json',
-        ...(token && { 'Authorization': `Bearer ${token}` }),
+        ...(token && { Authorization: `Bearer ${token}` }),
         ...options.headers,
       },
       ...options,
     };
-
-    try {
-      const response = await fetch(url, config);
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      
-      const contentType = response.headers.get('content-type');
-      if (contentType && contentType.includes('application/json')) {
-        return await response.json();
-      }
-      return await response.text();
-    } catch (error) {
-      console.error('API request failed:', error);
-      throw error;
+    const response = await fetch(url, config);
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ message: `HTTP error! status: ${response.status}` }));
+        throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
     }
+    return response.json();
   }
 
-  static async getAnimeDetails(animeId) {
-    try {
-      const data = await this.request(`/${animeId}`);
-      return this.normalizeAnimeData(data);
-    } catch (error) {
-      console.error('Failed to fetch anime details:', error);
-      throw error;
-    }
+  static async getAnimeWithEpisodes(animeId) {
+    return this.request(`/anime/${animeId}`);
   }
 
-  static async getEpisodes(animeId) {
-    try {
-      const data = await this.request(`/${animeId}`);
-      const episodes = data.episodes || [];
-      return episodes.map(episode => this.normalizeEpisodeData(episode, animeId));
-    } catch (error) {
-      console.error('Failed to fetch episodes:', error);
-      return [];
-    }
+  static async getComments(animeId, episodeNumber) {
+    // Mock API call - replace with actual endpoint
+    return new Promise(resolve => {
+      setTimeout(() => {
+        resolve({
+          comments: [
+            {
+              id: 1,
+              user: { name: 'Naruto Fan', avatar: 'https://placehold.co/40x40/E50914/ffffff?text=NF' },
+              content: 'Amazing episode! The animation quality is top-notch.',
+              timestamp: '2 hours ago',
+              likes: 15,
+              replies: 3,
+              isLiked: false
+            },
+            {
+              id: 2,
+              user: { name: 'Anime Lover', avatar: 'https://placehold.co/40x40/1a1a1a/E50914?text=AL' },
+              content: 'This series keeps getting better and better!',
+              timestamp: '5 hours ago',
+              likes: 8,
+              replies: 1,
+              isLiked: true
+            }
+          ]
+        });
+      }, 500);
+    });
   }
 
-  static async getVideoSources(animeId, episodeNumber) {
-    try {
-      const data = await this.request(`/${animeId}`);
-      const episode = data.episodes?.find(ep => ep.number === episodeNumber);
-      
-      if (!episode || !episode.video_url) {
-        throw new Error('Episode not found or no video URL');
-      }
-
-      return {
-        sources: [{ quality: '1080p', url: episode.video_url, server: 'Primary Server' }],
-        subtitles: []
-      };
-    } catch (error) {
-      console.error('Failed to fetch video sources:', error);
-      return {
-        sources: [{ quality: '1080p', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', server: 'Fallback Server' }],
-        subtitles: []
-      };
-    }
-  }
-
-  static async updateWatchProgress(animeId, episodeNumber, currentTime, duration) {
-    try {
-      await this.request(`/${animeId}/episode/${episodeNumber}/progress`, {
-        method: 'POST',
-        body: JSON.stringify({ currentTime, duration, progress: (currentTime / duration) * 100 }),
-      });
-    } catch (error) {
-      console.error('Failed to save watch progress:', error);
-    }
-  }
-
-  static async markEpisodeWatched(animeId, episodeNumber) {
-    try {
-      await this.request(`/${animeId}/episode/${episodeNumber}/watched`, { method: 'POST' });
-    } catch (error) {
-      console.error('Failed to mark episode as watched:', error);
-    }
-  }
-
-  static async getWatchProgress(animeId, episodeNumber) {
-    try {
-      const data = await this.request(`/${animeId}/episode/${episodeNumber}/progress`);
-      return data.currentTime || 0;
-    } catch (error) {
-      console.error('Failed to get watch progress:', error);
-      return 0;
-    }
-  }
-  
-  static normalizeAnimeData(data) {
-    return {
-      id: data._id,
-      title: data.title,
-      description: data.description,
-      totalEpisodes: data.episodes ? data.episodes.length : 0,
-      images: { poster: data.poster_url, banner: data.banner_url || data.poster_url },
-      rating: data.rating || 'N/A',
-      year: data.year || new Date().getFullYear(),
-      status: data.status || 'completed',
-      type: data.type || 'TV',
-      genres: data.genres || []
-    };
-  }
-
-  static normalizeEpisodeData(episode, animeId) {
-    return {
-      id: `${animeId}-${episode.number}`,
-      number: episode.number,
-      title: episode.title,
-      video_url: episode.video_url,
-      description: episode.description || `Episode ${episode.number}`,
-      duration: episode.duration || 1440,
-      thumbnail: episode.thumbnail || `https://via.placeholder.com/300x169?text=Episode+${episode.number}`,
-      airDate: episode.airDate || new Date().toISOString(),
-      isWatched: episode.isWatched || false,
-      progress: episode.progress || 0
-    };
+  static async getCharacters(animeId) {
+    // Mock API call - replace with actual endpoint
+    return new Promise(resolve => {
+      setTimeout(() => {
+        resolve([
+          { 
+            id: 1, 
+            name: 'Monkey D. Luffy', 
+            image: 'https://placehold.co/100x140/E50914/ffffff?text=Luffy',
+            role: 'Main Character',
+            voiceActor: { name: 'Mayumi Tanaka', language: 'Japanese' }
+          },
+          { 
+            id: 2, 
+            name: 'Roronoa Zoro', 
+            image: 'https://placehold.co/100x140/1a1a1a/E50914?text=Zoro',
+            role: 'Main Character',
+            voiceActor: { name: 'Kazuya Nakai', language: 'Japanese' }
+          }
+        ]);
+      }, 500);
+    });
   }
 }
 
-const useLocalStorage = (key, initialValue) => {
-  const [storedValue, setStoredValue] = useState(() => {
-    if (typeof window === 'undefined') return initialValue;
-    try {
-      const item = window.localStorage.getItem(key);
-      return item ? JSON.parse(item) : initialValue;
-    } catch (error) {
-      return initialValue;
-    }
-  });
-  const setValue = (value) => {
-    try {
-      const valueToStore = value instanceof Function ? value(storedValue) : value;
-      setStoredValue(valueToStore);
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(key, JSON.stringify(valueToStore));
-      }
-    } catch (error) {
-      console.error(error);
-    }
+const LoadingSpinner = ({ size = 'md' }) => {
+  const sizeClasses = {
+    sm: 'w-4 h-4',
+    md: 'w-8 h-8',
+    lg: 'w-12 h-12'
   };
-  return [storedValue, setValue];
+  return (
+    <div className="flex items-center justify-center p-4">
+      <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-[#E50914] ${sizeClasses[size]}`}></div>
+    </div>
+  );
 };
 
-const LoadingSpinner = () => (
-  <div className="flex items-center justify-center p-8">
-    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#E50914]"></div>
-  </div>
-);
-
-const CustomVideoPlayer = ({ videoSources, subtitles, onTimeUpdate, onEnded, startTime = 0 }) => {
-  const videoRef = useRef(null);
-  const playerContainerRef = useRef(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(startTime);
-  const [duration, setDuration] = useState(0);
-  const [volume, setVolume] = useState(1);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showControls, setShowControls] = useState(true);
-  const [selectedQuality, setSelectedQuality] = useState(videoSources[0]?.quality || '720p');
-  const [showSettings, setShowSettings] = useState(false);
-  const [buffered, setBuffered] = useState(0);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    const handleLoadedMetadata = () => {
-      setDuration(video.duration);
-      if (startTime > 0 && video.currentTime < startTime) {
-        video.currentTime = startTime;
-      }
-    };
-    const handleTimeUpdate = () => {
-      setCurrentTime(video.currentTime);
-      onTimeUpdate?.(video.currentTime, video.duration);
-    };
-    const handleProgress = () => {
-      if (video.buffered.length > 0) setBuffered(video.buffered.end(video.buffered.length - 1));
-    };
-    
-    video.addEventListener('loadedmetadata', handleLoadedMetadata);
-    video.addEventListener('timeupdate', handleTimeUpdate);
-    video.addEventListener('ended', onEnded);
-    video.addEventListener('progress', handleProgress);
-    video.addEventListener('play', () => setIsPlaying(true));
-    video.addEventListener('pause', () => setIsPlaying(false));
-
-    return () => {
-      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
-      video.removeEventListener('timeupdate', handleTimeUpdate);
-      video.removeEventListener('ended', onEnded);
-      video.removeEventListener('progress', handleProgress);
-      video.removeEventListener('play', () => setIsPlaying(true));
-      video.removeEventListener('pause', () => setIsPlaying(false));
-    };
-  }, [onTimeUpdate, onEnded, startTime]);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (video && videoSources.length > 0) {
-      const newSource = videoSources.find(s => s.quality === selectedQuality);
-      if (newSource && video.src !== newSource.url) {
-        const time = video.currentTime;
-        const wasPlaying = !video.paused;
-        video.src = newSource.url;
-        video.addEventListener('loadedmetadata', () => {
-          video.currentTime = time;
-          if (wasPlaying) video.play().catch(console.error);
-        }, { once: true });
-      }
-    }
-  }, [selectedQuality, videoSources]);
-
-  const togglePlay = () => videoRef.current?.paused ? videoRef.current?.play() : videoRef.current?.pause();
-  const handleSeek = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    videoRef.current.currentTime = ((e.clientX - rect.left) / rect.width) * duration;
-  };
-  const handleVolumeChange = (newVolume) => {
-    videoRef.current.volume = newVolume;
-    setVolume(newVolume);
-    setIsMuted(newVolume === 0);
-  };
-  const toggleMute = () => handleVolumeChange(isMuted ? volume : 0);
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      playerContainerRef.current?.requestFullscreen();
-    } else {
-      document.exitFullscreen();
-    }
-  };
-  useEffect(() => {
-    const onFullscreenChange = () => setIsFullscreen(!!document.fullscreenElement);
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
-  }, []);
-
-  const skip = (seconds) => videoRef.current.currentTime += seconds;
-  const formatTime = (time) => new Date(time * 1000).toISOString().substr(11, 8);
-
-  useEffect(() => {
-    let timeout;
-    const container = playerContainerRef.current;
-    const resetTimeout = () => {
-      setShowControls(true);
-      clearTimeout(timeout);
-      if (isPlaying) timeout = setTimeout(() => setShowControls(false), 3000);
-    };
-    container?.addEventListener('mousemove', resetTimeout);
-    return () => {
-      clearTimeout(timeout);
-      container?.removeEventListener('mousemove', resetTimeout);
-    };
-  }, [isPlaying]);
-
-  if (!videoSources || videoSources.length === 0) return <div className="w-full h-full bg-black flex items-center justify-center text-white"><AlertCircle className="w-8 h-8 mr-2" /> No video source available.</div>;
+const VideoServerSelector = ({ servers, currentServer, onServerChange }) => {
+  const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div ref={playerContainerRef} className="relative group bg-black w-full h-full">
-      <video ref={videoRef} className="w-full h-full" src={videoSources.find(s => s.quality === selectedQuality)?.url} onClick={togglePlay} crossOrigin="anonymous" />
-      <div className={`absolute inset-0 bg-gradient-to-t from-black/70 to-transparent transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0'}`}>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <button onClick={togglePlay} className="bg-black/50 hover:bg-[#E50914] rounded-full p-2 sm:p-4 transition-all duration-200 scale-125 hover:scale-150 opacity-0 group-hover:opacity-100">
-            {isPlaying ? <Pause className="w-6 h-6 sm:w-8 sm:h-8 text-white" /> : <Play className="w-6 h-6 sm:w-8 sm:h-8 text-white ml-1" />}
-          </button>
+    <div className="relative">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center gap-2 bg-[#18181B] hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition-colors border border-gray-600"
+      >
+        <Server className="w-4 h-4" />
+        <span className="text-sm">Server {currentServer}</span>
+        <ChevronRight className={`w-4 h-4 transform transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+      </button>
+
+      {isOpen && (
+        <div className="absolute top-full left-0 mt-2 bg-[#18181B] border border-gray-600 rounded-lg shadow-lg z-50 min-w-[200px]">
+          {servers.map((server) => (
+            <button
+              key={server.id}
+              onClick={() => {
+                onServerChange(server);
+                setIsOpen(false);
+              }}
+              className={`w-full text-left px-4 py-3 hover:bg-gray-700 transition-colors border-b border-gray-700 last:border-b-0 ${
+                currentServer === server.id ? 'bg-[#E50914]/20 text-[#E50914]' : 'text-white'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-medium">Server {server.id}</span>
+                <span className="text-xs text-gray-400">{server.quality}</span>
+              </div>
+              <div className="text-xs text-gray-400 mt-1">{server.name}</div>
+            </button>
+          ))}
         </div>
-        <div className="absolute bottom-0 left-0 right-0 p-2 sm:p-4">
-          <div className="w-full cursor-pointer group/progress" onClick={handleSeek}>
-            <div className="bg-gray-500/50 h-1 group-hover/progress:h-2 transition-all duration-200 rounded-full">
-              <div className="bg-gray-400/70 h-full rounded-full" style={{ width: `${(buffered / duration) * 100}%` }} />
-              <div className="bg-[#E50914] h-full rounded-full -mt-1 group-hover/progress:-mt-2" style={{ width: `${(currentTime / duration) * 100}%` }} />
+      )}
+    </div>
+  );
+};
+
+const CommentItem = ({ comment, onReply, onLike }) => {
+  const [showReplies, setShowReplies] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+
+  return (
+    <div className="bg-[#18181B] rounded-lg p-4 border border-gray-700/30">
+      <div className="flex items-start gap-3">
+        <img
+          src={comment.user.avatar}
+          alt={comment.user.name}
+          className="w-10 h-10 rounded-full flex-shrink-0"
+        />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <h4 className="font-semibold text-white text-sm">{comment.user.name}</h4>
+              <span className="text-gray-400 text-xs">{comment.timestamp}</span>
+            </div>
+            <div className="relative">
+              <button
+                onClick={() => setShowOptions(!showOptions)}
+                className="text-gray-400 hover:text-white p-1"
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
+              {showOptions && (
+                <div className="absolute right-0 top-full mt-1 bg-[#18181B] border border-gray-600 rounded-lg shadow-lg z-10">
+                  <button className="flex items-center gap-2 px-3 py-2 text-gray-300 hover:text-white hover:bg-gray-700 w-full text-left">
+                    <Flag className="w-4 h-4" />
+                    Report
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-          <div className="flex items-center justify-between mt-2">
-            <div className="flex items-center gap-2 sm:gap-4">
-              <button onClick={togglePlay} className="text-white">{isPlaying ? <Pause className="w-5 h-5 sm:w-6 sm:h-6" /> : <Play className="w-5 h-5 sm:w-6 sm:h-6" />}</button>
-              <button onClick={() => skip(-10)} className="text-white hidden sm:block"><SkipBack className="w-5 h-5" /></button>
-              <button onClick={() => skip(10)} className="text-white hidden sm:block"><SkipForward className="w-5 h-5" /></button>
-              <div className="flex items-center group/volume">
-                <button onClick={toggleMute} className="text-white">{isMuted || volume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}</button>
-                <input type="range" min="0" max="1" step="0.05" value={volume} onChange={(e) => handleVolumeChange(parseFloat(e.target.value))} className="w-0 group-hover/volume:w-20 h-2 accent-[#E50914] transition-all duration-300 ml-1" />
-              </div>
-              <span className="text-white text-xs sm:text-sm">{formatTime(currentTime)} / {formatTime(duration)}</span>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-4">
-              <div className="relative">
-                <button onClick={() => setShowSettings(!showSettings)} className="text-white"><Settings className="w-5 h-5" /></button>
-                {showSettings && (
-                  <div className="absolute bottom-full right-0 mb-2 bg-black/90 rounded-lg p-3 min-w-[150px]">
-                    <label className="text-white text-sm block mb-1">Quality</label>
-                    <select value={selectedQuality} onChange={(e) => setSelectedQuality(e.target.value)} className="w-full bg-gray-800 text-white rounded px-2 py-1 text-sm">
-                      {videoSources.map(s => <option key={s.quality} value={s.quality}>{s.quality}</option>)}
-                    </select>
-                  </div>
-                )}
-              </div>
-              <button onClick={toggleFullscreen} className="text-white">{isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}</button>
-            </div>
+          <p className="text-gray-300 text-sm mb-3">{comment.content}</p>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => onLike(comment.id)}
+              className={`flex items-center gap-2 ${comment.isLiked ? 'text-[#E50914]' : 'text-gray-400 hover:text-white'} transition-colors`}
+            >
+              <ThumbsUp className="w-4 h-4" />
+              <span className="text-sm">{comment.likes}</span>
+            </button>
+            <button
+              onClick={() => onReply(comment.id)}
+              className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span className="text-sm">Reply</span>
+            </button>
+            {comment.replies > 0 && (
+              <button
+                onClick={() => setShowReplies(!showReplies)}
+                className="text-gray-400 hover:text-[#E50914] text-sm transition-colors"
+              >
+                {showReplies ? 'Hide' : 'Show'} {comment.replies} {comment.replies === 1 ? 'reply' : 'replies'}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -335,178 +204,550 @@ const CustomVideoPlayer = ({ videoSources, subtitles, onTimeUpdate, onEnded, sta
   );
 };
 
-const EpisodeList = ({ episodes, currentEpisode, onEpisodeSelect, loading }) => (
-  <div className="bg-[#18181B] rounded-lg p-2 sm:p-4">
-    <h3 className="text-white font-semibold text-lg mb-4 px-2">Episodes ({episodes.length})</h3>
-    {loading ? <LoadingSpinner /> : (
-      <div className="space-y-2 max-h-[500px] overflow-y-auto custom-scrollbar pr-2">
-        {episodes.map(ep => (
-          <div key={ep.id} onClick={() => onEpisodeSelect(ep)} className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors ${currentEpisode?.id === ep.id ? 'bg-[#E50914]/20' : 'hover:bg-gray-800'}`}>
-            <div className="w-10 text-center text-gray-400 font-bold">{ep.number}</div>
-            <img src={ep.thumbnail} alt={ep.title} className="w-24 h-14 object-cover rounded" onError={(e) => e.target.src = `https://via.placeholder.com/96x54?text=EP+${ep.number}`} />
-            <div className="flex-1">
-              <h4 className="text-white font-medium text-sm line-clamp-1">{ep.title}</h4>
-              <p className="text-gray-400 text-xs">{Math.floor(ep.duration / 60)} min</p>
+const CommentSection = ({ animeId, episodeNumber }) => {
+  const [comments, setComments] = useState([]);
+  const [newComment, setNewComment] = useState('');
+  const [loading, setLoading] = useState(true);
+  const { isLoggedIn, user } = useProfileStore();
+
+  useEffect(() => {
+    const loadComments = async () => {
+      try {
+        const data = await VideoPlayerApiService.getComments(animeId, episodeNumber);
+        setComments(data.comments);
+      } catch (error) {
+        console.error('Error loading comments:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadComments();
+  }, [animeId, episodeNumber]);
+
+  const handleSubmitComment = async (e) => {
+    e.preventDefault();
+    if (!newComment.trim() || !isLoggedIn) return;
+
+    const comment = {
+      id: Date.now(),
+      user: { 
+        name: user?.username || 'Anonymous', 
+        avatar: 'https://placehold.co/40x40/E50914/ffffff?text=' + (user?.username?.[0]?.toUpperCase() || 'A')
+      },
+      content: newComment.trim(),
+      timestamp: 'Just now',
+      likes: 0,
+      replies: 0,
+      isLiked: false
+    };
+
+    setComments([comment, ...comments]);
+    setNewComment('');
+  };
+
+  const handleLikeComment = (commentId) => {
+    setComments(comments.map(comment => 
+      comment.id === commentId 
+        ? { 
+            ...comment, 
+            isLiked: !comment.isLiked, 
+            likes: comment.isLiked ? comment.likes - 1 : comment.likes + 1 
+          }
+        : comment
+    ));
+  };
+
+  return (
+    <div className="bg-[#18181B] rounded-lg border border-gray-700/30">
+      <div className="p-6">
+        <h3 className="flex items-center gap-2 text-white font-semibold text-lg mb-6">
+          <MessageCircle className="w-5 h-5" />
+          Comments ({comments.length})
+        </h3>
+
+        {isLoggedIn ? (
+          <form onSubmit={handleSubmitComment} className="mb-6">
+            <div className="flex gap-3">
+              <img
+                src={`https://placehold.co/40x40/E50914/ffffff?text=${user?.username?.[0]?.toUpperCase() || 'A'}`}
+                alt="Your avatar"
+                className="w-10 h-10 rounded-full flex-shrink-0"
+              />
+              <div className="flex-1">
+                <textarea
+                  value={newComment}
+                  onChange={(e) => setNewComment(e.target.value)}
+                  placeholder="Add a comment..."
+                  rows="3"
+                  className="w-full bg-gray-800/50 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E50914] focus:border-transparent resize-none"
+                />
+                <div className="flex justify-end mt-3">
+                  <button
+                    type="submit"
+                    disabled={!newComment.trim()}
+                    className="flex items-center gap-2 bg-[#E50914] hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg transition-colors"
+                  >
+                    <Send className="w-4 h-4" />
+                    Comment
+                  </button>
+                </div>
+              </div>
             </div>
-            {ep.isWatched && <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />}
+          </form>
+        ) : (
+          <div className="bg-gray-800/30 border border-gray-600 rounded-lg p-4 mb-6 text-center">
+            <p className="text-gray-400 mb-3">Please log in to comment</p>
+            <button className="bg-[#E50914] hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors">
+              Sign In
+            </button>
           </div>
-        ))}
+        )}
+
+        {loading ? (
+          <LoadingSpinner />
+        ) : (
+          <div className="space-y-4">
+            {comments.length > 0 ? (
+              comments.map(comment => (
+                <CommentItem
+                  key={comment.id}
+                  comment={comment}
+                  onLike={handleLikeComment}
+                  onReply={() => {}}
+                />
+              ))
+            ) : (
+              <div className="text-center py-8 text-gray-400">
+                <MessageCircle className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                <p>No comments yet. Be the first to comment!</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const CharacterCard = ({ character }) => (
+  <div className="bg-[#18181B] rounded-lg border border-gray-700/30 p-4 hover:border-gray-600/50 transition-colors">
+    <div className="flex gap-3">
+      <img
+        src={character.image}
+        alt={character.name}
+        className="w-16 h-20 rounded-lg object-cover flex-shrink-0"
+      />
+      <div className="flex-1 min-w-0">
+        <h4 className="font-semibold text-white text-sm mb-1 line-clamp-1">{character.name}</h4>
+        <p className="text-xs text-gray-400 mb-2">{character.role}</p>
+        <div className="flex items-center gap-2">
+          <Mic className="w-3 h-3 text-[#E50914]" />
+          <div>
+            <p className="text-xs text-gray-300">{character.voiceActor.name}</p>
+            <p className="text-xs text-gray-500">{character.voiceActor.language}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
+const EpisodeList = ({ episodes, currentEpisodeNumber, onEpisodeSelect, loading }) => (
+  <div className="bg-[#18181B] rounded-lg border border-gray-700/30">
+    <div className="p-4 border-b border-gray-700/50">
+      <h3 className="text-white font-semibold text-lg">Episodes ({episodes.length})</h3>
+    </div>
+    {loading ? (
+      <LoadingSpinner />
+    ) : (
+      <div className="p-2">
+        <div className="space-y-2 max-h-[500px] overflow-y-auto custom-scrollbar">
+          {episodes.map((ep) => (
+            <div
+              key={ep.episode_number}
+              onClick={() => onEpisodeSelect(ep)}
+              className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all duration-200 ${
+                currentEpisodeNumber === ep.episode_number
+                  ? 'bg-[#E50914]/20 border border-[#E50914]/30'
+                  : 'hover:bg-gray-800/50 border border-transparent'
+              }`}
+            >
+              <div className="flex items-center justify-center w-10 h-10 bg-gray-800 rounded-lg flex-shrink-0">
+                {currentEpisodeNumber === ep.episode_number ? (
+                  <Play className="w-4 h-4 text-[#E50914]" />
+                ) : (
+                  <span className="text-gray-400 font-bold text-sm">{ep.episode_number}</span>
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <h4 className="text-white font-medium text-sm line-clamp-1 mb-1">{ep.title}</h4>
+                <p className="text-gray-400 text-xs">
+                  {ep.duration_seconds ? `${Math.floor(ep.duration_seconds / 60)} min` : 'Duration: N/A'}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     )}
   </div>
 );
 
-const Comments = ({ animeId, episodeNumber }) => {
-    const [comments, setComments] = useState([]);
-    const [newComment, setNewComment] = useState('');
-    useEffect(() => {
-        // Mock loading comments
-        setComments([
-            { id: 1, user: 'AnimeFan123', content: 'Amazing episode!', timestamp: '2 hours ago', likes: 15 },
-            { id: 2, user: 'OtakuMaster', content: 'This series is a masterpiece.', timestamp: '5 hours ago', likes: 8 }
-        ]);
-    }, [animeId, episodeNumber]);
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        if (!newComment.trim()) return;
-        setComments(prev => [{ id: Date.now(), user: 'You', content: newComment, timestamp: 'Just now', likes: 0 }, ...prev]);
-        setNewComment('');
-    };
-    return (
-        <div className="bg-[#18181B] rounded-lg p-4">
-            <h3 className="text-white font-semibold text-lg mb-4">Comments</h3>
-            <form onSubmit={handleSubmit} className="flex gap-2 mb-4">
-                <input value={newComment} onChange={e => setNewComment(e.target.value)} placeholder="Add a comment..." className="w-full bg-gray-800 border border-gray-600 rounded-lg p-2 text-white" />
-                <button type="submit" className="bg-[#E50914] hover:bg-red-700 text-white px-4 rounded-lg">Post</button>
-            </form>
-            <div className="space-y-4">
-                {comments.map(c => <div key={c.id}><p className="font-semibold text-white">{c.user} <span className="text-xs text-gray-400">{c.timestamp}</span></p><p className="text-gray-300">{c.content}</p></div>)}
-            </div>
-        </div>
-    );
-};
-
 const VideoPlayerPage = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const animeId = searchParams.get('id');
-  const episodeNumber = parseInt(searchParams.get('episode') || '1');
-  
+  const episodeNumberParam = parseInt(searchParams.get('episode') || '1');
+
   const [animeDetails, setAnimeDetails] = useState(null);
-  const [episodes, setEpisodes] = useState([]);
   const [currentEpisode, setCurrentEpisode] = useState(null);
-  const [videoSources, setVideoSources] = useState([]);
+  const [characters, setCharacters] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [episodesLoading, setEpisodesLoading] = useState(false);
-  const [watchProgress, setWatchProgress] = useState(0);
   const [error, setError] = useState(null);
-  
-  const loadEpisodeData = useCallback(async (episode) => {
-    try {
-      setEpisodesLoading(true);
-      const [sources, progress] = await Promise.all([
-        VideoPlayerApiService.getVideoSources(animeId, episode.number),
-        VideoPlayerApiService.getWatchProgress(animeId, episode.number)
-      ]);
-      setVideoSources(sources.sources || []);
-      setWatchProgress(progress || 0);
-    } catch (err) {
-      setError('Failed to load episode data.');
-    } finally {
-      setEpisodesLoading(false);
-    }
-  }, [animeId]);
+  const [currentServer, setCurrentServer] = useState(1);
+
+  const { isLoggedIn, favorites, toggleFavorites } = useProfileStore();
+
+  const videoServers = [
+    { id: 1, name: 'Doodstream', quality: '1080p' },
+    { id: 2, name: 'StreamSB', quality: '720p' },
+    { id: 3, name: 'Mixdrop', quality: '1080p' },
+    { id: 4, name: 'UpCloud', quality: '720p' }
+  ];
 
   useEffect(() => {
     const loadData = async () => {
-      if (!animeId) return;
+      if (!animeId) {
+        setError("Anime ID is missing.");
+        setLoading(false);
+        return;
+      }
       try {
         setLoading(true);
-        const [details, episodesData] = await Promise.all([
-          VideoPlayerApiService.getAnimeDetails(animeId),
-          VideoPlayerApiService.getEpisodes(animeId)
+        setError(null);
+        const [animeData, charactersData] = await Promise.all([
+          VideoPlayerApiService.getAnimeWithEpisodes(animeId),
+          VideoPlayerApiService.getCharacters(animeId)
         ]);
-        setAnimeDetails(details);
-        setEpisodes(episodesData);
-        const episode = episodesData.find(ep => ep.number === episodeNumber) || episodesData[0];
-        if (episode) {
-          setCurrentEpisode(episode);
-          await loadEpisodeData(episode);
+        
+        setAnimeDetails(animeData);
+        setCharacters(charactersData);
+        
+        const episodeToPlay = animeData.episodes_list?.find(ep => ep.episode_number === episodeNumberParam) || animeData.episodes_list?.[0];
+
+        if (episodeToPlay) {
+          setCurrentEpisode(episodeToPlay);
+        } else {
+          setError("Episode not found.");
         }
       } catch (err) {
-        setError('Failed to load page data.');
+        setError(err.message || 'Failed to load page data.');
       } finally {
         setLoading(false);
       }
     };
     loadData();
-  }, [animeId, episodeNumber, loadEpisodeData]);
+  }, [animeId, episodeNumberParam]);
 
   const handleEpisodeSelect = (episode) => {
-    router.push(`/watch?id=${animeId}&episode=${episode.number}`);
+    router.push(`/watch?id=${animeId}&episode=${episode.episode_number}`);
+  };
+  
+  const navigateEpisode = (direction) => {
+    if (!animeDetails || !currentEpisode) return;
+    const newEpisodeNumber = currentEpisode.episode_number + direction;
+    const nextEpisode = animeDetails.episodes_list.find(e => e.episode_number === newEpisodeNumber);
+    if (nextEpisode) {
+        handleEpisodeSelect(nextEpisode);
+    }
   };
 
-  const handleTimeUpdate = useCallback((currentTime, duration) => {
-    if (Math.floor(currentTime) % 10 === 0) {
-      VideoPlayerApiService.updateWatchProgress(animeId, currentEpisode?.number, currentTime, duration);
+  const handleToggleFavorite = async () => {
+    if (!isLoggedIn) return;
+    try {
+      await toggleFavorites(animeId);
+    } catch (error) {
+      console.error('Error toggling favorite:', error);
     }
-  }, [animeId, currentEpisode]);
+  };
 
-  const handleVideoEnded = useCallback(() => {
-    if (currentEpisode) {
-      VideoPlayerApiService.markEpisodeWatched(animeId, currentEpisode.number);
-      const nextEpisode = episodes.find(ep => ep.number === currentEpisode.number + 1);
-      if (nextEpisode) handleEpisodeSelect(nextEpisode);
-    }
-  }, [animeId, currentEpisode, episodes]);
+  const isFavorite = favorites.includes(animeId);
 
-  if (loading) return <div className="min-h-screen bg-[#0B0B0B] flex items-center justify-center"><LoadingSpinner /></div>;
-  if (error) return <div className="min-h-screen bg-[#0B0B0B] flex items-center justify-center text-white"><AlertCircle className="w-8 h-8 mr-2 text-red-500" /> {error}</div>;
-
+  if (loading) return (
+    <div className="min-h-screen bg-[#0B0B0B] flex items-center justify-center">
+      <LoadingSpinner size="lg" />
+    </div>
+  );
+  
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white">
-      <style jsx global>{`.custom-scrollbar::-webkit-scrollbar{width:6px;}.custom-scrollbar::-webkit-scrollbar-track{background:#2d2d2d;border-radius:10px;}.custom-scrollbar::-webkit-scrollbar-thumb{background:#555;border-radius:10px;}`}</style>
-      <header className="bg-[#18181B] border-b border-gray-800 sticky top-0 z-40">
-        <div className="max-w-8xl mx-auto px-4 sm:px-6 py-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button onClick={() => router.back()} className="text-gray-400 hover:text-white"><ChevronLeft className="w-6 h-6" /></button>
-              <div className="text-[#E50914] font-bold text-xl sm:text-2xl cursor-pointer" onClick={() => router.push('/')}>sakuraTV</div>
-            </div>
+      <style jsx global>{`
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #2d2d2d; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #555; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #777; }
+        .line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+        .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      `}</style>
+
+      <header className="bg-black/50 backdrop-blur-sm border-b border-gray-800 sticky top-0 z-40">
+        <div className="max-w-8xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-4">
+          <button onClick={() => router.back()} className="text-gray-400 hover:text-white transition-colors">
+            <ChevronLeft className="w-6 h-6" />
+          </button>
+          <div className="text-[#E50914] font-bold text-xl sm:text-2xl cursor-pointer" onClick={() => router.push('/')}>
+            sakuraTV
           </div>
         </div>
       </header>
 
-      <div className="max-w-8xl mx-auto px-4 sm:px-6 py-4 sm:py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-8 xl:col-span-9">
-            <div className="aspect-video bg-black rounded-lg overflow-hidden mb-4">
-              {episodesLoading ? <div className="w-full h-full flex items-center justify-center"><LoadingSpinner /></div> : 
-                <CustomVideoPlayer videoSources={videoSources} subtitles={[]} onTimeUpdate={handleTimeUpdate} onEnded={handleVideoEnded} startTime={watchProgress} />
-              }
+      <div className="max-w-8xl mx-auto px-4 sm:px-6 py-6">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
+          {/* Main Content */}
+          <div className="xl:col-span-8">
+            {/* Video Player */}
+            <div className="aspect-video bg-black rounded-xl overflow-hidden mb-6 border border-gray-700/30">
+              {error ? (
+                 <div className="w-full h-full flex items-center justify-center text-white bg-black">
+                   <AlertCircle className="w-8 h-8 mr-2 text-red-500" /> 
+                   {error}
+                 </div>
+              ) : currentEpisode?.video_url ? (
+                <iframe
+                  src={currentEpisode.video_url}
+                  width="100%"
+                  height="100%"
+                  frameBorder="0"
+                  allowFullScreen
+                  allow="autoplay; encrypted-media"
+                  className="w-full h-full"
+                  key={`${currentEpisode.episode_number}-${currentServer}`}
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-white bg-black">
+                  <AlertCircle className="w-8 h-8 mr-2 text-yellow-500" /> 
+                  Video URL not available for this episode.
+                </div>
+              )}
             </div>
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4">
-              <h2 className="text-lg sm:text-xl font-bold text-white text-center sm:text-left order-2 sm:order-1">
-                {currentEpisode ? `Ep ${currentEpisode.number}: ${currentEpisode.title}` : 'Loading...'}
-              </h2>
-              <div className="flex items-center gap-2 order-1 sm:order-2 w-full sm:w-auto">
-                <button onClick={() => { const prev = episodes.find(e => e.number === currentEpisode.number - 1); if(prev) handleEpisodeSelect(prev); }} disabled={currentEpisode?.number === 1} className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-white px-3 py-2 rounded-lg"><ChevronLeft className="w-4 h-4" /> <span className="hidden md:inline">Prev</span></button>
-                <button onClick={() => { const next = episodes.find(e => e.number === currentEpisode.number + 1); if(next) handleEpisodeSelect(next); }} disabled={currentEpisode?.number === episodes.length} className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-white px-3 py-2 rounded-lg"><span className="hidden md:inline">Next</span> <ChevronRight className="w-4 h-4" /></button>
+
+            {/* Video Controls */}
+            <div className="bg-[#18181B] rounded-xl border border-gray-700/30 p-4 mb-6">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex-1">
+                  <h2 className="text-xl font-bold text-white mb-2">
+                    {currentEpisode ? `Episode ${currentEpisode.episode_number}: ${currentEpisode.title}` : 'Loading...'}
+                  </h2>
+                  <div className="flex items-center gap-4 text-sm text-gray-400">
+                    <span>{animeDetails?.type || 'Unknown'}</span>
+                    <span>•</span>
+                    <span>{animeDetails?.aired_from_year || 'Unknown Year'}</span>
+                    {animeDetails?.score && (
+                      <>
+                        <span>•</span>
+                        <div className="flex items-center gap-1">
+                          <Star className="w-4 h-4 text-yellow-500" />
+                          <span className="text-yellow-500">{animeDetails.score}</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  {isLoggedIn && (
+                    <button
+                      onClick={handleToggleFavorite}
+                      className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
+                        isFavorite 
+                          ? 'bg-[#E50914]/20 text-[#E50914] border border-[#E50914]/30' 
+                          : 'bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-600'
+                      }`}
+                    >
+                      <Heart className={`w-4 h-4 ${isFavorite ? 'fill-current' : ''}`} />
+                      {isFavorite ? 'Favorited' : 'Add to Favorites'}
+                    </button>
+                  )}
+                  <VideoServerSelector
+                    servers={videoServers}
+                    currentServer={currentServer}
+                    onServerChange={(server) => setCurrentServer(server.id)}
+                  />
+                </div>
               </div>
             </div>
-            <div className="bg-[#18181B] rounded-lg p-4">
-              <h1 className="text-2xl font-bold mb-2">{animeDetails?.title}</h1>
-              <p className="text-gray-400 text-sm line-clamp-3">{animeDetails?.description}</p>
+
+            {/* Navigation */}
+            <div className="flex items-center justify-between gap-4 mb-6">
+              <button 
+                onClick={() => navigateEpisode(-1)} 
+                disabled={!currentEpisode || currentEpisode.episode_number === 1}
+                className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg transition-colors border border-gray-600"
+              >
+                <ChevronLeft className="w-4 h-4" /> 
+                Previous Episode
+              </button>
+              <button 
+                onClick={() => navigateEpisode(1)} 
+                disabled={!animeDetails || !currentEpisode || currentEpisode.episode_number === animeDetails.episodes_list.length}
+                className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg transition-colors border border-gray-600"
+              >
+                Next Episode
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Anime Info */}
+            <div className="bg-[#18181B] rounded-xl border border-gray-700/30 p-6 mb-6">
+              <h1 className="text-2xl font-bold mb-3">{animeDetails?.title_english || animeDetails?.title}</h1>
+              <p className="text-gray-400 text-sm line-clamp-3 mb-4">{animeDetails?.background}</p>
+              
+              {Array.isArray(animeDetails?.genre) && animeDetails.genre.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {animeDetails.genre.map((genre, idx) => (
+                    <span key={idx} className="px-3 py-1 bg-gray-700/50 text-gray-300 text-sm rounded-full border border-gray-600">
+                      {genre}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div>
+                  <span className="text-gray-400">Status:</span>
+                  <p className="text-white">{animeDetails?.status || 'Unknown'}</p>
+                </div>
+                <div>
+                  <span className="text-gray-400">Episodes:</span>
+                  <p className="text-white">{animeDetails?.episodes || 'Unknown'}</p>
+                </div>
+                <div>
+                  <span className="text-gray-400">Studio:</span>
+                  <p className="text-white">{animeDetails?.studio || 'Unknown'}</p>
+                </div>
+                <div>
+                  <span className="text-gray-400">Duration:</span>
+                  <p className="text-white">{animeDetails?.duration || 'Unknown'}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Characters & Voice Artists */}
+            <div className="bg-[#18181B] rounded-xl border border-gray-700/30 mb-6">
+              <div className="p-6 border-b border-gray-700/50">
+                <h3 className="flex items-center gap-2 text-white font-semibold text-lg">
+                  <Users className="w-5 h-5" />
+                  Characters & Voice Artists
+                </h3>
+              </div>
+              <div className="p-6">
+                {characters.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {characters.map(character => (
+                      <CharacterCard key={character.id} character={character} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-gray-400">
+                    <Users className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                    <p>Character information not available</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Comments */}
+            <CommentSection animeId={animeId} episodeNumber={currentEpisode?.episode_number} />
+          </div>
+
+          {/* Sidebar */}
+          <div className="xl:col-span-4">
+            <div className="sticky top-24 space-y-6">
+              <EpisodeList
+                episodes={animeDetails?.episodes_list || []}
+                currentEpisodeNumber={currentEpisode?.episode_number}
+                onEpisodeSelect={handleEpisodeSelect}
+                loading={loading}
+              />
+              
+              {/* Related Anime */}
+              <div className="bg-[#18181B] rounded-xl border border-gray-700/30">
+                <div className="p-4 border-b border-gray-700/50">
+                  <h3 className="text-white font-semibold text-lg">Related Anime</h3>
+                </div>
+                <div className="p-4">
+                  <div className="space-y-3">
+                    {/* Mock related anime - replace with actual data */}
+                    {[1, 2, 3].map((item) => (
+                      <div key={item} className="flex gap-3 p-3 rounded-lg hover:bg-gray-800/50 transition-colors cursor-pointer border border-transparent hover:border-gray-600/50">
+                        <img
+                          src={`https://placehold.co/80x112/E50914/ffffff?text=Anime${item}`}
+                          alt="Related anime"
+                          className="w-12 h-16 rounded object-cover flex-shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-medium text-white text-sm mb-1 line-clamp-1">Related Anime Title {item}</h4>
+                          <p className="text-xs text-gray-400 mb-1">TV • 2024</p>
+                          <div className="flex items-center gap-1">
+                            <Star className="w-3 h-3 text-yellow-500" />
+                            <span className="text-yellow-500 text-xs">8.{item}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Anime Statistics */}
+              <div className="bg-[#18181B] rounded-xl border border-gray-700/30">
+                <div className="p-4 border-b border-gray-700/50">
+                  <h3 className="text-white font-semibold text-lg">Statistics</h3>
+                </div>
+                <div className="p-4">
+                  <div className="space-y-4">
+                    {animeDetails?.score && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-gray-400">Score</span>
+                        <div className="flex items-center gap-2">
+                          <Star className="w-4 h-4 text-yellow-500" />
+                          <span className="text-white font-semibold">{animeDetails.score}</span>
+                        </div>
+                      </div>
+                    )}
+                    {animeDetails?.rank && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-gray-400">Rank</span>
+                        <span className="text-white font-semibold">#{animeDetails.rank}</span>
+                      </div>
+                    )}
+                    {animeDetails?.popularity && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-gray-400">Popularity</span>
+                        <span className="text-white font-semibold">#{animeDetails.popularity}</span>
+                      </div>
+                    )}
+                    {animeDetails?.members && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-gray-400">Members</span>
+                        <span className="text-white font-semibold">{animeDetails.members.toLocaleString()}</span>
+                      </div>
+                    )}
+                    {animeDetails?.favorites && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-gray-400">Favorites</span>
+                        <span className="text-white font-semibold">{animeDetails.favorites.toLocaleString()}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-400">Views</span>
+                      <span className="text-white font-semibold">{(animeDetails?.views || 0).toLocaleString()}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-          <div className="lg:col-span-4 xl:col-span-3">
-            <div className="sticky top-20">
-              <EpisodeList episodes={episodes} currentEpisode={currentEpisode} onEpisodeSelect={handleEpisodeSelect} loading={loading} />
-            </div>
-          </div>
-        </div>
-        <div className="mt-8">
-            <Comments animeId={animeId} episodeNumber={episodeNumber} />
         </div>
       </div>
     </div>

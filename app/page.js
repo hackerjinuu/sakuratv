@@ -4,17 +4,14 @@ import { useRouter } from 'next/navigation';
 import {
   Play, Star, Calendar, Clock, Eye, ChevronRight, Search, Filter,
   TrendingUp, Bookmark, Share2, Download, Settings, User, Bell,
-  Grid3X3, List, ChevronLeft, Volume2, VolumeX, Maximize,
-  Heart, MessageCircle, ThumbsUp, MoreHorizontal, X, Plus,
-  CheckCircle, AlertCircle, Info, Zap, Crown, Award, Target,
-  Menu, Moon, Sun, Globe, ChevronDown, Shuffle, History
+  Menu, X, Plus, AlertCircle, Heart, BookmarkIcon
 } from 'lucide-react';
 import Login from "./login/page";
-import { getAuthToken } from '@/lib/profileStore';
+import { getAuthToken } from '@/lib/profileStore'; // Assuming this exists
 
 // API Service Layer for backend integration
 class ApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/anime';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
   static async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint}`;
@@ -33,10 +30,11 @@ class ApiService {
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
-      return await response.json();
+      const data = await response.json();
+      return data.results || data;
     } catch (error) {
       console.error('API request failed:', error);
-      throw error;
+      return [];
     }
   }
 
@@ -50,148 +48,27 @@ class ApiService {
       page: filters.page || 1,
       limit: filters.limit || 20
     });
-    return this.request(`/search?${params.toString()}`);
+    return this.request(`/anime/search?${params.toString()}`);
   }
 
   static async getGenres() {
-    try {
-      return await this.request('/genres');
-    } catch (error) {
-      console.error('Failed to load genres:', error);
-      // Fallback genres
-      return [
-        { id: 1, name: 'Action', slug: 'action', count: 0 },
-        { id: 2, name: 'Adventure', slug: 'adventure', count: 0 },
-        { id: 3, name: 'Comedy', slug: 'comedy', count: 0 },
-        { id: 4, name: 'Drama', slug: 'drama', count: 0 },
-        { id: 5, name: 'Fantasy', slug: 'fantasy', count: 0 },
-        { id: 6, name: 'Romance', slug: 'romance', count: 0 },
-        { id: 7, name: 'Sci-Fi', slug: 'sci-fi', count: 0 },
-        { id: 8, name: 'Supernatural', slug: 'supernatural', count: 0 }
-      ];
-    }
+     return this.request('/anime/genres');
   }
 
-  static async getTrending(page = 1, limit = 12) {
-    try {
-      return await this.request(`/trending?page=${page}&limit=${limit}`);
-    } catch (error) {
-      console.error('Failed to load trending anime:', error);
-      return [];
-    }
+  static async getTrending(page = 1, limit = 18) {
+    return this.request(`/anime/trending?page=${page}&limit=${limit}`);
   }
 
-  static async getLatest(page = 1, limit = 12) {
-    try {
-      return await this.request(`/latest?page=${page}&limit=${limit}`);
-    } catch (error) {
-      console.error('Failed to load latest anime:', error);
-      return [];
-    }
+  static async getLatest(page = 1, limit = 18) {
+    return this.request(`/anime/latest?page=${page}&limit=${limit}`);
   }
 
-  static async getTopRated(page = 1, limit = 12) {
-    try {
-      return await this.request(`/top-rated?page=${page}&limit=${limit}`);
-    } catch (error) {
-      console.error('Failed to load top rated anime:', error);
-      return [];
-    }
+  static async getTopRated(page = 1, limit = 18) {
+    return this.request(`/anime/top-rated?page=${page}&limit=${limit}`);
   }
 
-  static async getAnimeDetails(id) {
-    try {
-      const data = await this.request(`/${id}`);
-      return this.normalizeAnimeData(data);
-    } catch (error) {
-      console.error('Failed to load anime details:', error);
-      throw error;
-    }
-  }
-
-  static async addToWatchlist(animeId) {
-    try {
-      return await this.request('/user/watchlist', {
-        method: 'POST',
-        body: JSON.stringify({ animeId }),
-      });
-    } catch (error) {
-      console.error('Failed to add to watchlist:', error);
-      throw error;
-    }
-  }
-
-  static async removeFromWatchlist(animeId) {
-    try {
-      return await this.request(`/user/watchlist/${animeId}`, { method: 'DELETE' });
-    } catch (error) {
-      console.error('Failed to remove from watchlist:', error);
-      throw error;
-    }
-  }
-
-  static async addToFavorites(animeId) {
-    try {
-      return await this.request('/user/favorites', {
-        method: 'POST',
-        body: JSON.stringify({ animeId }),
-      });
-    } catch (error) {
-      console.error('Failed to add to favorites:', error);
-      throw error;
-    }
-  }
-
-  static async getPopular(page = 1, limit = 12) {
-    try {
-      return await this.request(`/popular?page=${page}&limit=${limit}`);
-    } catch (error) {
-      console.error('Failed to load popular anime:', error);
-      return [];
-    }
-  }
-
-  static async getByGenre(genre, page = 1, limit = 12) {
-    try {
-      return await this.request(`/genre/${genre}?page=${page}&limit=${limit}`);
-    } catch (error) {
-      console.error('Failed to load anime by genre:', error);
-      return [];
-    }
-  }
-
-  // Data normalization for your specific structure
-  static normalizeAnimeData(data) {
-    return {
-      id: data._id, // Using _id from your data
-      title: data.title,
-      description: data.description,
-      image: data.poster_url, // Using poster_url from your data
-      poster: data.poster_url,
-      episodes: data.episodes ? data.episodes.length : 0,
-      totalEpisodes: data.episodes ? data.episodes.length : 0,
-      year: data.year || new Date().getFullYear(),
-      type: data.type || 'TV',
-      status: data.status || 'completed',
-      rating: data.rating || 'N/A',
-      genres: data.genres || []
-    };
-  }
-
-  // Normalize episode data for your structure
-  static normalizeEpisodeData(episode, animeId) {
-    return {
-      id: `${animeId}-${episode.number}`,
-      number: episode.number,
-      title: episode.title,
-      video_url: episode.video_url, // Direct video URL from your data
-      description: episode.description || `Episode ${episode.number}`,
-      duration: episode.duration || 1440, // 24 minutes default
-      thumbnail: episode.thumbnail || `https://via.placeholder.com/300x169?text=Episode+${episode.number}`,
-      airDate: episode.airDate || new Date().toISOString(),
-      isWatched: episode.isWatched || false,
-      progress: episode.progress || 0
-    };
+  static async getPopular(page = 1, limit = 18) {
+    return this.request(`/anime/popular?page=${page}&limit=${limit}`);
   }
 }
 
@@ -205,745 +82,324 @@ const useDebounce = (value, delay) => {
   return debouncedValue;
 };
 
-const useInfiniteScroll = (callback, hasMore) => {
-  useEffect(() => {
-    const handleScroll = () => {
-      if (window.innerHeight + document.documentElement.scrollTop < document.documentElement.offsetHeight - 100 || !hasMore) {
-        return;
-      }
-      callback();
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [callback, hasMore]);
-};
-
-const useLocalStorage = (key, initialValue) => {
-  const [storedValue, setStoredValue] = useState(() => {
-    if (typeof window === 'undefined') {
-        return initialValue;
-    }
-    try {
-      const item = window.localStorage.getItem(key);
-      return item ? JSON.parse(item) : initialValue;
-    } catch (error) {
-      return initialValue;
-    }
-  });
-  const setValue = (value) => {
-    try {
-      const valueToStore = value instanceof Function ? value(storedValue) : value;
-      setStoredValue(valueToStore);
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(key, JSON.stringify(valueToStore));
-      }
-    } catch (error) {
-      console.error(error);
-    }
-  };
-  return [storedValue, setValue];
-};
-
 // UI Components
-const LoadingSpinner = () => (
-  <div className="flex items-center justify-center p-8">
-    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#E50914]"></div>
+const LoadingSpinner = ({ size = 'md' }) => {
+  const sizeClasses = {
+    sm: 'w-4 h-4',
+    md: 'w-8 h-8',
+    lg: 'w-12 h-12'
+  };
+
+  return (
+    <div className="flex items-center justify-center p-8">
+      <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-[#E50914] ${sizeClasses[size]}`}></div>
+    </div>
+  );
+};
+
+const Skeleton = ({ className }) => (
+  <div className={`animate-pulse rounded-md bg-gray-700/50 ${className}`} />
+);
+
+const SkeletonCard = () => (
+  <div className="group relative bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30">
+    <Skeleton className="w-full aspect-[2/3]" />
+    <div className="p-4">
+      <Skeleton className="h-5 w-3/4 mb-3" />
+      <Skeleton className="h-4 w-1/2 mb-2" />
+      <Skeleton className="h-4 w-2/3" />
+    </div>
   </div>
 );
 
-// Updated AnimeCard component for your data structure
-const AnimeCard = ({ anime, onAnimeClick, isInWatchlist, isInFavorites, onToggleWatchlist, onToggleFavorites }) => {
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [showActions, setShowActions] = useState(false);
+const StarIcon = ({ className, filled = true }) => (
+  <svg className={className} fill={filled ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 20 20">
+    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+  </svg>
+);
 
-  // Handle your specific data structure
-  const getImageUrl = (anime) => {
-    // Use poster_url from your data structure
-    if (anime.poster_url) return anime.poster_url;
-    if (anime.image) return anime.image;
-    if (anime.poster) return anime.poster;
-    return 'https://via.placeholder.com/300x400?text=No+Image';
-  };
-
-  const getTitle = (anime) => {
-    return anime.title || 'Untitled';
-  };
-
-  const getRating = (anime) => {
-    return anime.rating || 'N/A';
-  };
-
-  const getEpisodeCount = (anime) => {
-    // Use episodes array length from your data
-    if (anime.episodes && Array.isArray(anime.episodes)) {
-      return anime.episodes.length;
-    }
-    if (anime.totalEpisodes) return anime.totalEpisodes;
-    return '?';
-  };
-
-  const getAnimeId = (anime) => {
-    // Use _id from your data structure
-    return anime._id || anime.id;
-  };
+const AnimeCard = ({ anime, onAnimeClick }) => {
+  const [imageError, setImageError] = useState(false);
+  const {
+    _id,
+    image_url,
+    title,
+    title_english,
+    type,
+    episodes,
+    score,
+    aired_from_year,
+    genre,
+    status
+  } = anime;
 
   return (
-    <div
-      className="group cursor-pointer relative"
-      onMouseEnter={() => setShowActions(true)}
-      onMouseLeave={() => setShowActions(false)}
-      onClick={() => onAnimeClick(anime)}
-    >
-      <div className="relative overflow-hidden rounded-lg mb-3 bg-gray-800">
-        {!imageLoaded && (
-          <div className="w-full h-56 sm:h-64 md:h-72 bg-[#18181B] animate-pulse flex items-center justify-center">
-            <div className="w-8 h-8 border-2 border-gray-600 border-t-[#E50914] rounded-full animate-spin"></div>
-          </div>
-        )}
+    <div className="group relative bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300 hover:shadow-xl hover:shadow-black/20 transform hover:-translate-y-1">
+      <div className="aspect-[2/3] relative overflow-hidden">
         <img
-          src={getImageUrl(anime)}
-          alt={getTitle(anime)}
-          className={`w-full h-56 sm:h-64 md:h-72 object-cover group-hover:scale-105 transition-transform duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
-          onLoad={() => setImageLoaded(true)}
-          onError={(e) => {
-            e.target.src = 'https://via.placeholder.com/300x400?text=No+Image';
-            setImageLoaded(true);
-          }}
+          src={imageError ? 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image' : image_url}
+          alt={title || title_english}
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           loading="lazy"
+          onError={() => setImageError(true)}
         />
-        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
         
-        {/* Status badges */}
-        <div className="absolute top-2 left-2 flex flex-col gap-1">
-          <span className="bg-blue-600 text-white px-1.5 py-0.5 rounded text-xs font-medium">SUB</span>
-          {anime.hasDub && <span className="bg-green-600 text-white px-1.5 py-0.5 rounded text-xs font-medium">DUB</span>}
-        </div>
-
-        {/* Quality badge */}
-        <div className="absolute top-2 right-2">
-          <span className="bg-black/80 text-white px-1.5 py-0.5 rounded text-xs font-medium">HD</span>
-        </div>
-
-        {/* Episode count */}
-        <div className="absolute bottom-2 right-2">
-          <span className="bg-black/80 text-white px-1.5 py-0.5 rounded text-xs font-medium">
-            {getEpisodeCount(anime)} EP
-          </span>
-        </div>
-
-        {/* Action buttons overlay */}
-        <div className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ${showActions ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
-          <div className="flex items-center gap-2">
-            <button 
-              onClick={(e) => { e.stopPropagation(); onAnimeClick(anime); }} 
-              className="bg-[#E50914] hover:bg-red-700 text-white p-3 rounded-full transition-colors"
-            >
-              <Play className="w-6 h-6" />
-            </button>
-            <button 
-              onClick={(e) => { e.stopPropagation(); onToggleWatchlist(getAnimeId(anime)); }} 
-              className={`p-2 rounded-full transition-colors ${isInWatchlist ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-black/60 hover:bg-black/80 text-white'}`}
-            >
-              <Bookmark className="w-4 h-4" />
-            </button>
-            <button 
-              onClick={(e) => { e.stopPropagation(); onToggleFavorites(getAnimeId(anime)); }} 
-              className={`p-2 rounded-full transition-colors ${isInFavorites ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-black/60 hover:bg-black/80 text-white'}`}
-            >
-              <Heart className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Anime info */}
-      <div>
-        <h3 className="text-white font-medium text-sm leading-tight group-hover:text-[#E50914] transition-colors line-clamp-2 mb-1">
-          {getTitle(anime)}
-        </h3>
-        <div className="flex items-center justify-between text-xs text-gray-400 mb-1">
-          <span>{anime.type || 'TV'} • {anime.year || 'N/A'}</span>
-          <div className="flex items-center gap-1">
-            <Star className="w-3 h-3 text-yellow-400 fill-current" />
-            <span>{getRating(anime)}</span>
-          </div>
-        </div>
-        {anime.views && (
-          <div className="flex items-center gap-1 text-xs text-gray-500">
-            <Eye className="w-3 h-3" />
-            <span>{(anime.views / 1000000).toFixed(1)}M views</span>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
-
-const SearchPanel = ({ isOpen, onClose, onSearch }) => {
-  const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState({ genre: '', year: '', type: '', status: '' });
-  const [showFilters, setShowFilters] = useState(false);
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [genres, setGenres] = useState([]);
-  const debouncedQuery = useDebounce(query, 300);
-  const inputRef = useRef(null);
-
-  // Load genres on mount
-  useEffect(() => {
-    const loadGenres = async () => {
-      try {
-        const genresData = await ApiService.getGenres();
-        setGenres(genresData);
-      } catch (error) {
-        console.error('Failed to load genres:', error);
-      }
-    };
-    loadGenres();
-  }, []);
-
-  const performSearch = useCallback(async () => {
-    if (!debouncedQuery.trim()) {
-      setResults([]);
-      return;
-    }
-    setLoading(true);
-    try {
-      const data = await ApiService.searchAnime(debouncedQuery, filters);
-      setResults(Array.isArray(data) ? data : data.results || data.data || []);
-    } catch (error) {
-      console.error('Search failed:', error);
-      setResults([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [debouncedQuery, filters]);
-
-  useEffect(() => {
-    if (isOpen) {
-      performSearch();
-    }
-  }, [debouncedQuery, filters, isOpen, performSearch]);
-
-  useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 100);
-    }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-
-  return (
-    <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-start justify-center pt-[10vh] sm:pt-[15vh]"
-      onClick={onClose}
-    >
-      <div
-        className="bg-[#18181B] rounded-lg w-full max-w-2xl mx-4 border border-gray-700 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center border-b border-gray-700 p-3">
-          <Search className="text-gray-400 w-5 h-5 mr-3" />
-          <input
-            ref={inputRef}
-            type="text"
-            placeholder="Search for an anime..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full bg-transparent text-white placeholder-gray-400 focus:outline-none text-lg"
-          />
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className={`p-1.5 rounded-md transition-colors ${showFilters ? 'bg-[#E50914]/20 text-[#E50914]' : 'text-gray-400 hover:text-white'}`}
+        {/* Gradient overlay */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+        
+        {/* Play button */}
+        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
+          <button 
+            onClick={(e) => { e.stopPropagation(); onAnimeClick(anime); }} 
+            className="bg-[#E50914]/90 backdrop-blur-sm hover:bg-[#E50914] text-white p-4 rounded-full transition-all duration-300 transform scale-0 group-hover:scale-100"
           >
-            <Filter className="w-5 h-5" />
+            <Play className="w-6 h-6" />
           </button>
         </div>
+
+        {/* Status badge */}
+        {status && (
+          <div className="absolute top-3 left-3">
+            <span className={`px-2 py-1 text-xs font-medium rounded-full backdrop-blur-sm ${
+              status.toLowerCase().includes('airing') 
+                ? 'bg-green-600/90 text-white' 
+                : status.toLowerCase().includes('finished')
+                ? 'bg-blue-600/90 text-white'
+                : 'bg-gray-600/90 text-white'
+            }`}>
+              {status}
+            </span>
+          </div>
+        )}
+
+        {/* Episode count */}
+        <div className="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+          <span className="bg-black/80 backdrop-blur-sm text-white px-2 py-1 rounded-full text-xs font-medium">
+            {episodes || '?'} EP
+          </span>
+        </div>
+      </div>
+
+      <div className="p-4">
+        <h3 className="font-bold text-white text-lg leading-tight mb-2 line-clamp-2 group-hover:text-[#E50914] transition-colors">
+          {title_english || title || 'Unknown Title'}
+        </h3>
         
-        {showFilters && (
-          <div className="p-4 border-b border-gray-700 bg-black/20">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <select 
-                value={filters.genre} 
-                onChange={(e) => setFilters({...filters, genre: e.target.value})} 
-                className="bg-[#0B0B0B] border border-gray-600 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-[#E50914]"
-              >
-                <option value="">All Genres</option>
-                {genres.map(genre => (
-                  <option key={genre.id} value={genre.slug || genre.name}>
-                    {genre.name}
-                  </option>
-                ))}
-              </select>
-              <select 
-                value={filters.type} 
-                onChange={(e) => setFilters({...filters, type: e.target.value})} 
-                className="bg-[#0B0B0B] border border-gray-600 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-[#E50914]"
-              >
-                <option value="">All Types</option>
-                <option value="TV">TV</option>
-                <option value="Movie">Movie</option>
-                <option value="OVA">OVA</option>
-                <option value="Special">Special</option>
-              </select>
-              <select 
-                value={filters.status} 
-                onChange={(e) => setFilters({...filters, status: e.target.value})} 
-                className="bg-[#0B0B0B] border border-gray-600 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-[#E50914]"
-              >
-                <option value="">All Status</option>
-                <option value="completed">Completed</option>
-                <option value="ongoing">Ongoing</option>
-                <option value="upcoming">Upcoming</option>
-              </select>
-              <select 
-                value={filters.year} 
-                onChange={(e) => setFilters({...filters, year: e.target.value})} 
-                className="bg-[#0B0B0B] border border-gray-600 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-[#E50914]"
-              >
-                <option value="">All Years</option>
-                {Array.from({length: 10}, (_, i) => new Date().getFullYear() - i).map(year => (
-                  <option key={year} value={year}>{year}</option>
-                ))}
-              </select>
-            </div>
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2 text-sm text-gray-400">
+            <span className="px-2 py-1 bg-gray-700/50 rounded text-xs">{type || 'Unknown'}</span>
+            <span>{aired_from_year || 'N/A'}</span>
           </div>
-        )}
-
-        <div className="max-h-[50vh] overflow-y-auto custom-scrollbar">
-          {loading && <LoadingSpinner />}
-          {!loading && results && results.length > 0 && (
-            <div className="p-2">
-              <p className="text-xs font-semibold text-gray-400 px-2 pb-2">RESULTS ({results.length})</p>
-              <ul>
-                {results.map(anime => (
-                  <li
-                    key={anime.id || anime._id}
-                    onClick={() => {
-                      onSearch(anime);
-                      onClose();
-                    }}
-                    className="flex items-center gap-4 p-3 rounded-md hover:bg-[#E50914]/20 cursor-pointer"
-                  >
-                    <img 
-                      src={anime.images?.poster || anime.image || anime.poster || 'https://via.placeholder.com/40x56?text=No+Image'} 
-                      alt={anime.title || anime.name} 
-                      className="w-10 h-14 object-cover rounded-md"
-                      onError={(e) => {
-                        e.target.src = 'https://via.placeholder.com/40x56?text=No+Image';
-                      }}
-                    />
-                    <div>
-                      <p className="text-white font-medium">{anime.title || anime.name}</p>
-                      <p className="text-xs text-gray-400">{anime.year || 'N/A'} • {anime.type || 'TV'}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {!loading && (!results || results.length === 0) && debouncedQuery.trim() && (
-            <div className="text-center py-12 text-gray-400">
-              <p>No results found for "{debouncedQuery}"</p>
+          
+          {score && (
+            <div className="flex items-center gap-1">
+              <StarIcon className="w-4 h-4 text-yellow-500" />
+              <span className="text-yellow-500 font-semibold text-sm">{score}</span>
             </div>
           )}
         </div>
-      </div>
-    </div>
-  );
-};
 
-const NotificationPanel = ({ isOpen, onClose, notifications }) => {
-  if (!isOpen) return null;
-  return (
-    <div className="absolute top-full right-0 mt-2 w-72 sm:w-80 bg-[#18181B] border border-gray-700 rounded-lg shadow-xl z-40">
-      <div className="p-4 border-b border-gray-700">
-        <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-white">Notifications</h3>
-          <button className="text-gray-400 hover:text-white text-sm">Mark all read</button>
-        </div>
-      </div>
-      <div className="max-h-80 overflow-y-auto">
-        {notifications && notifications.length > 0 ? (
-          notifications.map((notif, index) => (
-            <div key={index} className="p-4 border-b border-gray-800 hover:bg-[#0B0B0B] cursor-pointer">
-              <div className="flex gap-3">
-                <div className="w-2 h-2 bg-[#E50914] rounded-full mt-2 flex-shrink-0"></div>
-                <div>
-                  <p className="text-white text-sm font-medium">New episode available</p>
-                  <p className="text-gray-400 text-xs mt-1">Your favorite anime has a new episode</p>
-                  <p className="text-gray-500 text-xs mt-2">2 hours ago</p>
-                </div>
-              </div>
-            </div>
-          ))
-        ) : (
-          <div className="p-8 text-center text-gray-400">
-            <Bell className="w-8 h-8 mx-auto mb-2 opacity-50" />
-            <p>No new notifications</p>
+        {Array.isArray(genre) && genre.length > 0 && (
+          <div className="flex flex-wrap gap-1 mb-2">
+            {genre.slice(0, 3).map((g, idx) => (
+              <span key={idx} className="px-2 py-1 bg-gray-700/30 text-gray-300 text-xs rounded">
+                {g}
+              </span>
+            ))}
+            {genre.length > 3 && (
+              <span className="px-2 py-1 bg-gray-700/30 text-gray-400 text-xs rounded">
+                +{genre.length - 3}
+              </span>
+            )}
           </div>
         )}
       </div>
-    </div>
-  );
-};
 
-const Sidebar = ({ isOpen, onClose }) => {
-  return (
-    <>
-      <div
-        className={`fixed inset-0 bg-black/60 z-50 transition-opacity duration-300 md:hidden ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-        onClick={onClose}
+      {/* Click overlay */}
+      <div 
+        className="absolute inset-0 cursor-pointer"
+        onClick={() => onAnimeClick(anime)}
       />
-      <div className={`fixed top-0 left-0 h-full w-64 bg-[#18181B] shadow-xl z-50 transform transition-transform duration-300 md:hidden ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="p-6">
-          <div className="flex items-center justify-between mb-8">
-            <div className="text-[#E50914] font-bold text-2xl">sakuraTV</div>
-            <button onClick={onClose} className="text-gray-400 hover:text-white">
-              <X className="w-6 h-6" />
-            </button>
-          </div>
-          <nav className="flex flex-col gap-4">
-            <a href="/" className="text-lg text-gray-300 hover:text-white transition-colors">Home</a>
-            <a href="/anime-list" className="text-lg text-gray-300 hover:text-white transition-colors">Anime List</a>
-            <a href="/help" className="text-lg text-gray-300 hover:text-white transition-colors">Help</a>
+    </div>
+  );
+};
+
+// Header Component
+const Header = () => {
+  return (
+    <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
+        <div className="flex items-center gap-8">
+          <a href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
+            sakuraTV
+          </a>
+          <nav className="hidden md:flex items-center gap-6">
+            <a href="/" className="text-[#E50914] font-medium">Home</a>
+            <a href="/anime-list" className="text-gray-300 hover:text-white transition-colors">Browse</a>
+            <a href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</a>
           </nav>
         </div>
+        
+        <div className="flex items-center gap-4">
+          <a href="/anime-list" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
+            <Search className="w-5 h-5" />
+          </a>
+          <Login />
+        </div>
       </div>
-    </>
+    </header>
   );
 };
 
-// Main App Component
+// Main HomePage Component
 const HomePage = () => {
   const router = useRouter();
   
-  // State Management
   const [activeTab, setActiveTab] = useState('trending');
-  const [searchPanelOpen, setSearchPanelOpen] = useState(false);
-  const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  
-  // Data State
   const [animeData, setAnimeData] = useState({ trending: [], latest: [], topRated: [], popular: [] });
   const [loading, setLoading] = useState(true);
-  const [hasMore, setHasMore] = useState(true);
-  const [page, setPage] = useState(1);
   const [error, setError] = useState(null);
-  
-  // User State
-  const [watchlist, setWatchlist] = useLocalStorage('watchlist', []);
-  const [favorites, setFavorites] = useLocalStorage('favorites', []);
-  const [theme, setTheme] = useLocalStorage('theme', 'dark');
-  
-  // Refs
-  const notificationRef = useRef(null);
+  const [pages, setPages] = useState({ trending: 1, latest: 1, topRated: 1, popular: 1 });
+  const [hasMore, setHasMore] = useState({ trending: true, latest: true, topRated: true, popular: true });
 
-  // Get current tab data
-  const getCurrentTabData = () => {
-    switch (activeTab) {
-      case 'trending': return animeData.trending;
-      case 'latest': return animeData.latest;
-      case 'topRated': return animeData.topRated;
-      case 'popular': return animeData.popular;
-      default: return animeData.trending;
-    }
-  };
-
-  // Load more anime for current tab
-  const loadMoreAnime = useCallback(async () => {
-    if (loading || !hasMore) return;
-    
+  const fetchAnimeForTab = useCallback(async (tab, page) => {
     setLoading(true);
-    try {
-      let newData = [];
-      const nextPage = page + 1;
-      
-      switch (activeTab) {
-        case 'trending':
-          newData = await ApiService.getTrending(nextPage);
-          break;
-        case 'latest':
-          newData = await ApiService.getLatest(nextPage);
-          break;
-        case 'topRated':
-          newData = await ApiService.getTopRated(nextPage);
-          break;
-        case 'popular':
-          newData = await ApiService.getPopular(nextPage);
-          break;
-      }
-
-      const dataArray = Array.isArray(newData) ? newData : newData.results || newData.data || [];
-      
-      if (dataArray.length === 0) {
-        setHasMore(false);
-      } else {
-        setAnimeData(prev => ({
-          ...prev,
-          [activeTab]: [...prev[activeTab], ...dataArray]
-        }));
-        setPage(nextPage);
-      }
-    } catch (error) {
-      console.error('Failed to load more anime:', error);
-      setError('Failed to load more anime');
-    } finally {
-      setLoading(false);
+    let newData = [];
+    switch (tab) {
+      case 'trending': newData = await ApiService.getTrending(page); break;
+      case 'latest': newData = await ApiService.getLatest(page); break;
+      case 'topRated': newData = await ApiService.getTopRated(page); break;
+      case 'popular': newData = await ApiService.getPopular(page); break;
     }
-  }, [page, loading, hasMore, activeTab]);
-  
-  // Initial data fetch
+    
+    if (newData.length === 0) {
+      setHasMore(prev => ({...prev, [tab]: false}));
+    } else {
+      setAnimeData(prev => ({
+        ...prev,
+        [tab]: page === 1 ? newData : [...prev[tab], ...newData]
+      }));
+      setPages(prev => ({...prev, [tab]: page}));
+    }
+    setLoading(false);
+  }, []);
+
   useEffect(() => {
     const fetchInitialData = async () => {
       setLoading(true);
       setError(null);
       try {
-        const [trending, latest, topRated, popular] = await Promise.allSettled([
-          ApiService.getTrending(1, 12),
-          ApiService.getLatest(1, 12),
-          ApiService.getTopRated(1, 12),
-          ApiService.getPopular(1, 12)
+        const [trending, latest, topRated, popular] = await Promise.all([
+          ApiService.getTrending(1),
+          ApiService.getLatest(1),
+          ApiService.getTopRated(1),
+          ApiService.getPopular(1)
         ]);
-
-        const processResult = (result) => {
-          if (result.status === 'fulfilled') {
-            const data = result.value;
-            return Array.isArray(data) ? data : data.results || data.data || [];
-          }
-          return [];
-        };
-
-        setAnimeData({
-          trending: processResult(trending),
-          latest: processResult(latest),
-          topRated: processResult(topRated),
-          popular: processResult(popular)
-        });
-      } catch (error) {
-        console.error("Failed to fetch initial data", error);
-        setError('Failed to load anime data. Please check your connection.');
+        setAnimeData({ trending, latest, topRated, popular });
+      } catch (err) {
+        setError('Failed to load anime. Please try again later.');
       } finally {
         setLoading(false);
       }
     };
-    
     fetchInitialData();
   }, []);
 
-  // Reset pagination when tab changes
-  const handleTabChange = (tab) => {
-    setActiveTab(tab);
-    setPage(1);
-    setHasMore(true);
-    setError(null);
-  };
-
-  const toggleWatchlist = async (animeId) => {
-    try {
-      if (watchlist.includes(animeId)) {
-        await ApiService.removeFromWatchlist(animeId);
-        setWatchlist(prev => prev.filter(id => id !== animeId));
-      } else {
-        await ApiService.addToWatchlist(animeId);
-        setWatchlist(prev => [...prev, animeId]);
-      }
-    } catch (error) {
-      console.error('Failed to update watchlist:', error);
-      // Fallback to local storage only
-      setWatchlist(prev => 
-        prev.includes(animeId) 
-          ? prev.filter(id => id !== animeId) 
-          : [...prev, animeId]
-      );
+  const loadMoreAnime = () => {
+    if (hasMore[activeTab] && !loading) {
+      fetchAnimeForTab(activeTab, pages[activeTab] + 1);
     }
-  };
-
-  const toggleFavorites = async (animeId) => {
-    try {
-      if (favorites.includes(animeId)) {
-        // Note: You'll need to implement removeFromFavorites in your API
-        setFavorites(prev => prev.filter(id => id !== animeId));
-      } else {
-        await ApiService.addToFavorites(animeId);
-        setFavorites(prev => [...prev, animeId]);
-      }
-    } catch (error) {
-      console.error('Failed to update favorites:', error);
-      // Fallback to local storage only
-      setFavorites(prev => 
-        prev.includes(animeId) 
-          ? prev.filter(id => id !== animeId) 
-          : [...prev, animeId]
-      );
-    }
-  };
-
-  // Infinite Scroll Hook
-  useInfiniteScroll(loadMoreAnime, hasMore);
-
-  // Event Handlers - UPDATED WITH PROPER NAVIGATION
-  const handleAnimeClick = (anime) => {
-    const animeId = anime.id || anime._id;
-    router.push(`/anime-detail?id=${animeId}`);
   };
   
-  const handleSearch = (anime) => {
-    const animeId = anime.id || anime._id;
-    router.push(`/anime-detail?id=${animeId}`);
-    setSearchPanelOpen(false);
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    if (animeData[tab].length === 0) {
+      fetchAnimeForTab(tab, 1);
+    }
   };
 
-  // Click outside handler for notifications
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (notificationRef.current && !notificationRef.current.contains(event.target)) {
-        setNotificationPanelOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  const handleAnimeClick = (anime) => {
+    if (anime?._id) {
+      router.push(`/anime-detail?id=${anime._id}`);
+    }
+  };
 
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyPress = (e) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === '/')) {
-        e.preventDefault();
-        setSearchPanelOpen(true);
-      }
-      if (e.key === 'Escape') {
-        setSearchPanelOpen(false);
-        setNotificationPanelOpen(false);
-        setSidebarOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyPress);
-    return () => window.removeEventListener('keydown', handleKeyPress);
-  }, []);
+  const currentData = animeData[activeTab] || [];
+  const featuredAnime = animeData.trending[0];
 
-  const currentData = getCurrentTabData();
-  const featuredAnime = currentData[0];
+  if (loading && Object.values(animeData).every(arr => arr.length === 0)) {
+    return (
+      <div className="bg-[#0B0B0B] min-h-screen text-gray-300">
+        <style jsx global>{`
+          .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+          .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        `}</style>
 
-  return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white">
-      <style jsx global>{`
-        .custom-scrollbar::-webkit-scrollbar {
-            width: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-            background: #2d2d2d;
-            border-radius: 10px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: #555;
-            border-radius: 10px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-            background: #777;
-        }
-        .line-clamp-2 {
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
-        .line-clamp-3 {
-          display: -webkit-box;
-          -webkit-line-clamp: 3;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
-      `}</style>
-      
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      
-      {/* Header */}
-      <header className="bg-[#18181B] border-b border-gray-800 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4 md:gap-8">
-              <div className="flex items-center gap-4">
-                <button 
-                  onClick={() => setSidebarOpen(!sidebarOpen)} 
-                  className="text-gray-400 hover:text-white md:hidden"
-                >
-                  <Menu className="w-6 h-6" />
-                </button>
-                <div className="text-[#E50914] font-bold text-xl sm:text-2xl">sakuraTV</div>
-              </div>
-              <nav className="hidden md:flex items-center gap-6">
-                <a href="/" className="text-sm text-gray-300 hover:text-white transition-colors">Home</a>
-                <a href="/anime-list" className="text-sm text-gray-300 hover:text-white">Anime List</a>
-                <a href="/help" className="text-sm text-gray-300 hover:text-white transition-colors">Help</a>
-              </nav>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-4">
-              <button 
-                onClick={() => setSearchPanelOpen(true)} 
-                className="text-gray-400 hover:text-white transition-colors flex items-center gap-2 p-2 rounded-md hover:bg-gray-700"
-              >
-                <Search className="w-5 h-5" />
-                <span className="hidden lg:inline text-sm">Search...</span>
-                 <span className="hidden lg:inline text-xs text-gray-500 border border-gray-600 rounded px-1.5 py-0.5">Ctrl+K</span>
-              </button>
-              <div className="relative" ref={notificationRef}>
-                <button 
-                  onClick={() => setNotificationPanelOpen(!notificationPanelOpen)} 
-                  className="text-gray-400 hover:text-white transition-colors relative p-2 rounded-md hover:bg-gray-700"
-                >
-                  <Bell className="w-5 h-5" />
-                </button>
-                <NotificationPanel 
-                  isOpen={notificationPanelOpen} 
-                  onClose={() => setNotificationPanelOpen(false)} 
-                  notifications={[]} 
-                />
-              </div>
-              <div className="hidden sm:flex items-center gap-2">
-                <button 
-                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} 
-                  className="text-gray-400 hover:text-white transition-colors p-2 rounded-md hover:bg-gray-700"
-                >
-                  {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-                </button>
-              </div>
-              <Login />
+        <Header />
+
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {/* Featured skeleton */}
+          <div className="relative h-[60vh] md:h-[500px] overflow-hidden rounded-2xl mb-12">
+            <Skeleton className="w-full h-full" />
+          </div>
+
+          {/* Tab skeleton */}
+          <div className="mb-8">
+            <div className="flex items-center gap-8 border-b border-gray-800">
+              {[...Array(4)].map((_, i) => (
+                <Skeleton key={i} className="h-6 w-20 mb-4" />
+              ))}
             </div>
           </div>
+
+          {/* Cards skeleton */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+            {[...Array(12)].map((_, i) => <SkeletonCard key={i} />)}
+          </div>
         </div>
-      </header>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-[#0B0B0B] min-h-screen text-gray-300">
+      <style jsx global>{`
+        .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      `}</style>
+
+      <Header />
 
       {/* Featured Section */}
       {featuredAnime && (
         <section className="relative h-[60vh] md:h-[500px] overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent z-10" />
           <img 
-            src={featuredAnime.images?.banner || featuredAnime.banner || featuredAnime.images?.poster || featuredAnime.image} 
-            alt="Featured" 
-            className="w-full h-full object-cover"
-            onError={(e) => {
-              e.target.src = 'https://via.placeholder.com/1200x500?text=Featured+Anime';
-            }}
+            src={featuredAnime.image_url} 
+            alt={featuredAnime.title} 
+            className="w-full h-full object-cover object-center"
+            onError={(e) => { e.target.src = 'https://placehold.co/1200x500/1a1a1a/666666?text=Featured+Anime'; }}
           />
           <div className="absolute inset-0 z-20 flex items-center">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 w-full">
+            <div className="container mx-auto px-4 sm:px-6 lg:px-8 w-full">
               <div className="max-w-md md:max-w-2xl">
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-4">
-                  {featuredAnime.title || featuredAnime.name}
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-4 text-white">
+                  {featuredAnime.title_english || featuredAnime.title}
                 </h1>
                 <p className="text-gray-300 mb-6 leading-relaxed line-clamp-3 text-sm sm:text-base">
-                  {featuredAnime.description || featuredAnime.synopsis || 'No description available.'}
+                  {featuredAnime.background || 'No description available.'}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-6">
                   <div className="flex items-center gap-2 text-sm text-gray-300">
-                    <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                    <span>{featuredAnime.rating?.average || featuredAnime.score || featuredAnime.rating || 'N/A'}</span>
+                    <StarIcon className="w-4 h-4 text-yellow-400" />
+                    <span>{featuredAnime.score || 'N/A'}</span>
                   </div>
                   <span className="text-gray-400 hidden sm:inline">•</span>
-                  <span className="text-sm text-gray-300">{featuredAnime.year || 'N/A'}</span>
+                  <span className="text-sm text-gray-300">{featuredAnime.aired_from_year || 'N/A'}</span>
                   <span className="text-gray-400 hidden sm:inline">•</span>
                   <span className="text-sm text-gray-300">{featuredAnime.type || 'TV'}</span>
+                  <span className="text-gray-400 hidden sm:inline">•</span>
+                  <span className="text-sm text-gray-300">{featuredAnime.episodes || '?'} Episodes</span>
                 </div>
                 <div className="flex items-center gap-2 sm:gap-4">
                   <button 
@@ -953,12 +409,9 @@ const HomePage = () => {
                     <Play className="w-5 h-5" />
                     Watch Now
                   </button>
-                  <button 
-                    onClick={() => toggleWatchlist(featuredAnime.id || featuredAnime._id)}
-                    className="bg-gray-800/70 hover:bg-gray-700 text-white px-4 py-2 sm:px-6 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-sm sm:text-base"
-                  >
-                    <Plus className="w-5 h-5" />
-                    <span className="hidden sm:inline">Add to List</span>
+                  <button className="bg-gray-800/80 hover:bg-gray-700/80 backdrop-blur-sm text-white px-4 py-2 sm:px-6 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-sm sm:text-base border border-gray-600">
+                    <Bookmark className="w-5 h-5" />
+                    Add to List
                   </button>
                 </div>
               </div>
@@ -967,105 +420,160 @@ const HomePage = () => {
         </section>
       )}
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        {/* Error Display */}
+      <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {error && (
-          <div className="bg-red-900/20 border border-red-500/50 rounded-lg p-4 mb-8">
-            <div className="flex items-center gap-2 text-red-400">
-              <AlertCircle className="w-5 h-5" />
-              <span>{error}</span>
-            </div>
+          <div className="bg-red-900/20 border border-red-500/50 rounded-lg p-4 mb-8 text-red-400">
+            <AlertCircle className="w-5 h-5 inline-block mr-2" /> {error}
           </div>
         )}
 
         {/* Tab Navigation */}
-        <div className="mb-8 overflow-x-auto custom-scrollbar">
+        <div className="mb-8 overflow-x-auto">
           <div className="flex items-center gap-4 md:gap-8 border-b border-gray-800 whitespace-nowrap">
             <button 
               onClick={() => handleTabChange('trending')} 
-              className={`pb-4 px-1 font-medium transition-colors ${activeTab === 'trending' ? 'text-[#E50914] border-b-2 border-[#E50914]' : 'text-gray-400 hover:text-white'}`}
+              className={`pb-4 px-1 font-medium transition-colors flex items-center gap-2 ${
+                activeTab === 'trending' 
+                  ? 'text-[#E50914] border-b-2 border-[#E50914]' 
+                  : 'text-gray-400 hover:text-white'
+              }`}
             >
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-4 h-4" />
-                Trending
-              </div>
+              <TrendingUp className="w-4 h-4" />
+              Trending
             </button>
             <button 
               onClick={() => handleTabChange('latest')} 
-              className={`pb-4 px-1 font-medium transition-colors ${activeTab === 'latest' ? 'text-[#E50914] border-b-2 border-[#E50914]' : 'text-gray-400 hover:text-white'}`}
+              className={`pb-4 px-1 font-medium transition-colors flex items-center gap-2 ${
+                activeTab === 'latest' 
+                  ? 'text-[#E50914] border-b-2 border-[#E50914]' 
+                  : 'text-gray-400 hover:text-white'
+              }`}
             >
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4" />
-                Latest
-              </div>
+              <Clock className="w-4 h-4" />
+              Latest
             </button>
             <button 
               onClick={() => handleTabChange('topRated')} 
-              className={`pb-4 px-1 font-medium transition-colors ${activeTab === 'topRated' ? 'text-[#E50914] border-b-2 border-[#E50914]' : 'text-gray-400 hover:text-white'}`}
+              className={`pb-4 px-1 font-medium transition-colors flex items-center gap-2 ${
+                activeTab === 'topRated' 
+                  ? 'text-[#E50914] border-b-2 border-[#E50914]' 
+                  : 'text-gray-400 hover:text-white'
+              }`}
             >
-              <div className="flex items-center gap-2">
-                <Star className="w-4 h-4" />
-                Top Rated
-              </div>
+              <Star className="w-4 h-4" />
+              Top Rated
             </button>
             <button 
               onClick={() => handleTabChange('popular')} 
-              className={`pb-4 px-1 font-medium transition-colors ${activeTab === 'popular' ? 'text-[#E50914] border-b-2 border-[#E50914]' : 'text-gray-400 hover:text-white'}`}
+              className={`pb-4 px-1 font-medium transition-colors flex items-center gap-2 ${
+                activeTab === 'popular' 
+                  ? 'text-[#E50914] border-b-2 border-[#E50914]' 
+                  : 'text-gray-400 hover:text-white'
+              }`}
             >
-              <div className="flex items-center gap-2">
-                <Eye className="w-4 h-4" />
-                Popular
-              </div>
+              <Eye className="w-4 h-4" />
+              Popular
             </button>
           </div>
         </div>
 
-        {/* Anime Grid */}
+        {/* Content */}
         {loading && currentData.length === 0 ? (
-          <LoadingSpinner />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+            {[...Array(12)].map((_, i) => <SkeletonCard key={i} />)}
+          </div>
         ) : currentData.length > 0 ? (
           <>
-            <div className='grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6'>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
               {currentData.map((anime) => (
-                <AnimeCard 
-                  key={anime.id || anime._id} 
-                  anime={anime} 
-                  onAnimeClick={handleAnimeClick} 
-                  isInWatchlist={watchlist.includes(anime.id || anime._id)} 
-                  isInFavorites={favorites.includes(anime.id || anime._id)} 
-                  onToggleWatchlist={toggleWatchlist} 
-                  onToggleFavorites={toggleFavorites} 
-                />
+                <AnimeCard key={anime._id} anime={anime} onAnimeClick={handleAnimeClick} />
               ))}
             </div>
+            
+            {/* Loading spinner for subsequent loads */}
             {loading && <LoadingSpinner />}
-            {!hasMore && !loading && (
-              <div className="text-center mt-12 text-gray-500">
-                <p>You've reached the end!</p>
+
+            {/* "See More" button */}
+            {hasMore[activeTab] && !loading && (
+              <div className="text-center mt-12">
+                <button
+                  onClick={loadMoreAnime}
+                  className="px-8 py-3 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium disabled:bg-gray-500"
+                  disabled={loading}
+                >
+                  {loading ? 'Loading...' : 'See More'}
+                </button>
+              </div>
+            )}
+
+            {/* End of content message */}
+            {!hasMore[activeTab] && !loading && (
+              <div className="text-center mt-12 py-8 bg-[#18181B] rounded-xl border border-gray-700/50">
+                <p className="text-gray-500">You've reached the end!</p>
+                <button 
+                  onClick={() => router.push('/anime-list')}
+                  className="mt-4 px-6 py-2 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
+                >
+                  Browse More Anime
+                </button>
               </div>
             )}
           </>
         ) : (
-          <div className="text-center py-12 text-gray-400">
-            <p>No anime found for this category.</p>
+          <div className="text-center py-16 bg-[#18181B] rounded-xl border border-gray-700/50">
+            <div className="max-w-md mx-auto">
+              <AlertCircle className="w-16 h-16 text-gray-600 mx-auto mb-4" />
+              <h3 className="text-xl font-semibold text-white mb-2">No anime found</h3>
+              <p className="text-gray-400 mb-6">No anime found for this category.</p>
+              <button 
+                onClick={() => fetchAnimeForTab(activeTab, 1)}
+                className="px-6 py-2 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
+              >
+                Try Again
+              </button>
+            </div>
           </div>
         )}
       </main>
 
       {/* Footer */}
       <footer className="bg-[#18181B] border-t border-gray-800 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 text-center">
-          <p className="text-gray-500 text-sm">© 2025 sakuraTV. All rights reserved.</p>
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+            <div>
+              <h3 className="text-xl font-bold text-[#E50914] mb-4">sakuraTV</h3>
+              <p className="text-gray-400 text-sm">Your ultimate destination for anime streaming.</p>
+            </div>
+            <div>
+              <h4 className="font-semibold text-white mb-3">Browse</h4>
+              <ul className="space-y-2 text-sm text-gray-400">
+                <li><a href="/anime-list" className="hover:text-white transition-colors">All Anime</a></li>
+                <li><a href="/anime-list?type=Movie" className="hover:text-white transition-colors">Movies</a></li>
+                <li><a href="/anime-list?status=Currently Airing" className="hover:text-white transition-colors">Currently Airing</a></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold text-white mb-3">Community</h4>
+              <ul className="space-y-2 text-sm text-gray-400">
+                <li><a href="/forum" className="hover:text-white transition-colors">Forum</a></li>
+                <li><a href="/reviews" className="hover:text-white transition-colors">Reviews</a></li>
+                <li><a href="/news" className="hover:text-white transition-colors">News</a></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold text-white mb-3">Support</h4>
+              <ul className="space-y-2 text-sm text-gray-400">
+                <li><a href="/help" className="hover:text-white transition-colors">Help Center</a></li>
+                <li><a href="/contact" className="hover:text-white transition-colors">Contact Us</a></li>
+                <li><a href="/feedback" className="hover:text-white transition-colors">Feedback</a></li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t border-gray-800 mt-8 pt-8 text-center">
+            <p className="text-gray-500 text-sm">© 2025 sakuraTV. All rights reserved.</p>
+          </div>
         </div>
       </footer>
-
-      {/* Search Panel */}
-      <SearchPanel
-        isOpen={searchPanelOpen}
-        onClose={() => setSearchPanelOpen(false)}
-        onSearch={handleSearch}
-      />
     </div>
   );
 };
