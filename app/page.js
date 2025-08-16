@@ -1,6 +1,8 @@
 'use client';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import Image from 'next/image';
 import {
   Play, Star, Calendar, Clock, Eye, ChevronRight, Search, Filter,
   TrendingUp, Bookmark, Share2, Download, Settings, User, Bell,
@@ -136,11 +138,12 @@ const AnimeCard = ({ anime, onAnimeClick }) => {
   return (
     <div className="group relative bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300 hover:shadow-xl hover:shadow-black/20 transform hover:-translate-y-1">
       <div className="aspect-[2/3] relative overflow-hidden">
-        <img
+        <Image
           src={imageError ? 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image' : image_url}
           alt={title || title_english}
+          width={400}
+          height={600}
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-          loading="lazy"
           onError={() => setImageError(true)}
         />
         
@@ -230,23 +233,23 @@ const Header = () => {
     <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
         <div className="flex items-center gap-8">
-          <a href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
+          <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
             sakuraTV
-          </a>
+          </Link>
           <nav className="hidden md:flex items-center gap-6">
-            <a href="/" className="text-[#E50914] font-medium">Home</a>
-            <a href="/anime-list" className="text-gray-300 hover:text-white transition-colors">Browse</a>
-            <a href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</a>
+            <Link href="/" className="text-[#E50914] font-medium">Home</Link>
+            <Link href="/anime-list" className="text-gray-300 hover:text-white transition-colors">Browse</Link>
+            <Link href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</Link>
           </nav>
         </div>
         
         <div className="flex items-center gap-4">
-          <a href="/community" className=  "text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
-          community
-          </a>
-          <a href="/anime-list" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
+          <Link href="/community" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
+            community
+          </Link>
+          <Link href="/anime-list" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
             <Search className="w-5 h-5" />
-          </a>
+          </Link>
           <Login />
         </div>
       </div>
@@ -377,9 +380,10 @@ const HomePage = () => {
       {featuredAnime && (
         <section className="relative h-[60vh] md:h-[500px] overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent z-10" />
-          <img 
+          <Image 
             src={featuredAnime.image_url} 
             alt={featuredAnime.title} 
+            layout="fill"
             className="w-full h-full object-cover object-center"
             onError={(e) => { e.target.src = 'https://placehold.co/1200x500/1a1a1a/666666?text=Featured+Anime'; }}
           />
@@ -512,7 +516,7 @@ const HomePage = () => {
             {/* End of content message */}
             {!hasMore[activeTab] && !loading && (
               <div className="text-center mt-12 py-8 bg-[#18181B] rounded-xl border border-gray-700/50">
-                <p className="text-gray-500">You've reached the end!</p>
+                <p className="text-gray-500">You&apos;ve reached the end!</p>
                 <button 
                   onClick={() => router.push('/anime-list')}
                   className="mt-4 px-6 py-2 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
@@ -550,25 +554,25 @@ const HomePage = () => {
             <div>
               <h4 className="font-semibold text-white mb-3">Browse</h4>
               <ul className="space-y-2 text-sm text-gray-400">
-                <li><a href="/anime-list" className="hover:text-white transition-colors">All Anime</a></li>
-                <li><a href="/anime-list?type=Movie" className="hover:text-white transition-colors">Movies</a></li>
-                <li><a href="/anime-list?status=Currently Airing" className="hover:text-white transition-colors">Currently Airing</a></li>
+                <li><Link href="/anime-list" className="hover:text-white transition-colors">All Anime</Link></li>
+                <li><Link href="/anime-list?type=Movie" className="hover:text-white transition-colors">Movies</Link></li>
+                <li><Link href="/anime-list?status=Currently Airing" className="hover:text-white transition-colors">Currently Airing</Link></li>
               </ul>
             </div>
             <div>
               <h4 className="font-semibold text-white mb-3">Community</h4>
               <ul className="space-y-2 text-sm text-gray-400">
-                <li><a href="/forum" className="hover:text-white transition-colors">Forum</a></li>
-                <li><a href="/reviews" className="hover:text-white transition-colors">Reviews</a></li>
-                <li><a href="/news" className="hover:text-white transition-colors">News</a></li>
+                <li><Link href="/forum" className="hover:text-white transition-colors">Forum</Link></li>
+                <li><Link href="/reviews" className="hover:text-white transition-colors">Reviews</Link></li>
+                <li><Link href="/news" className="hover:text-white transition-colors">News</Link></li>
               </ul>
             </div>
             <div>
               <h4 className="font-semibold text-white mb-3">Support</h4>
               <ul className="space-y-2 text-sm text-gray-400">
-                <li><a href="/help" className="hover:text-white transition-colors">Help Center</a></li>
-                <li><a href="/contact" className="hover:text-white transition-colors">Contact Us</a></li>
-                <li><a href="/feedback" className="hover:text-white transition-colors">Feedback</a></li>
+                <li><Link href="/help" className="hover:text-white transition-colors">Help Center</Link></li>
+                <li><Link href="/contact" className="hover:text-white transition-colors">Contact Us</Link></li>
+                <li><Link href="/feedback" className="hover:text-white transition-colors">Feedback</Link></li>
               </ul>
             </div>
           </div>

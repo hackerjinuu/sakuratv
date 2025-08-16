@@ -1,8 +1,10 @@
 "use client";
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import Image from 'next/image';
 import {
   User, History, Heart, Bell, Settings, LogOut, ChevronRight, Share2,
   LogIn, Eye, EyeOff, UserPlus, Loader2, Play, Star, Clock, Download, 
@@ -337,7 +339,14 @@ const StatsCard = ({ icon: Icon, title, value, subtitle, color = "red", trend })
       return (
         <div className="bg-gray-900/50 rounded-lg p-4 border border-transparent hover:border-red-800/50 hover:bg-red-900/10 transition-all duration-200">
           <div className="flex items-center space-x-4">
-            <img src={anime.image} alt={anime.title} className="w-16 h-24 object-cover rounded-md flex-shrink-0" onError={(e) => { e.target.src='https://placehold.co/100x150/ff0000/ffffff?text=Error'; }} />
+            <Image 
+                src={anime.image} 
+                alt={anime.title} 
+                width={64}
+                height={96}
+                className="w-16 h-24 object-cover rounded-md flex-shrink-0" 
+                onError={(e) => { e.target.src='https://placehold.co/100x150/ff0000/ffffff?text=Error'; }} 
+            />
             <div className="flex-1 min-w-0">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div className="min-w-0">
@@ -370,7 +379,14 @@ const StatsCard = ({ icon: Icon, title, value, subtitle, color = "red", trend })
     return (
       <div className="bg-gray-900/50 rounded-lg overflow-hidden hover:bg-red-900/10 transition-all duration-200 border border-transparent hover:border-red-800/50 group">
         <div className="relative">
-          <img src={anime.image} alt={anime.title} className="w-full h-48 lg:h-56 object-cover" onError={(e) => { e.target.src='https://placehold.co/100x150/ff0000/ffffff?text=Error'; }} />
+          <Image 
+            src={anime.image} 
+            alt={anime.title} 
+            width={200}
+            height={224}
+            className="w-full h-48 lg:h-56 object-cover" 
+            onError={(e) => { e.target.src='https://placehold.co/100x150/ff0000/ffffff?text=Error'; }} 
+          />
           {anime.rating && <div className="absolute top-2 left-2 bg-black/80 rounded-full px-2 py-1 flex items-center"><Star className="h-3 w-3 fill-yellow-400 text-yellow-400 mr-1" /><span className="text-xs text-white font-semibold">{anime.rating}</span></div>}
           {showActions && (
             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -573,7 +589,7 @@ const WatchlistContent = () => {
     }, [favorites]);
   
     if (isLoading) return <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">{[...Array(4)].map((_, i) => <div key={i} className="h-80 bg-gray-900/50 rounded-lg animate-pulse" />)}</div>;
-    if (animeDetails.length === 0) return <div className="text-center text-gray-500 py-16"><Star className="mx-auto h-12 w-12 mb-4 opacity-50" /><p className="text-lg">You haven't favorited any anime yet.</p></div>;
+    if (animeDetails.length === 0) return <div className="text-center text-gray-500 py-16"><Star className="mx-auto h-12 w-12 mb-4 opacity-50" /><p className="text-lg">You haven&apos;t favorited any anime yet.</p></div>;
   
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -582,9 +598,10 @@ const WatchlistContent = () => {
     );
   };
   
+  // Moved recentlyWatched outside the component to prevent re-creation on every render.
+  const recentlyWatched = ['1', '2', '6']; 
+  
   const HistoryContent = () => {
-    // NOTE: 'recentlyWatched' is not in the real store. Using mock data for demonstration.
-    const recentlyWatched = ['1', '2', '6']; 
     const [animeDetails, setAnimeDetails] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
   
@@ -605,7 +622,7 @@ const WatchlistContent = () => {
       } else {
         setIsLoading(false);
       }
-    }, [recentlyWatched]);
+    }, []); // Dependency array is now empty as recentlyWatched is stable.
   
     if (isLoading) return <div className="space-y-4">{[...Array(3)].map((_, i) => <div key={i} className="h-32 bg-gray-900/50 rounded-lg animate-pulse" />)}</div>;
     if (animeDetails.length === 0) return <div className="text-center text-gray-500 py-16"><Clock className="mx-auto h-12 w-12 mb-4 opacity-50" /><p className="text-lg">No recent watch history.</p></div>;
@@ -669,7 +686,19 @@ const AchievementsContent = () => {
     return (
       <div className="max-w-4xl mx-auto">
         <h3 className="text-2xl font-bold text-red-400 mb-8 text-center">Choose Your Avatar</h3>
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-4 mb-8">{defaultAvatars.map((avatarUrl) => <button key={avatarUrl} onClick={() => setSelectedAvatar(avatarUrl)} className="aspect-square rounded-full overflow-hidden focus:outline-none focus:ring-4 focus:ring-red-500 transition-all duration-200 hover:scale-110"><img src={avatarUrl} alt="Avatar option" className={`w-full h-full object-cover border-4 transition-all duration-200 ${selectedAvatar === avatarUrl ? 'border-red-500 scale-110' : 'border-transparent hover:border-red-500/50'}`} /></button>)}</div>
+        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-4 mb-8">
+            {defaultAvatars.map((avatarUrl) => (
+                <button key={avatarUrl} onClick={() => setSelectedAvatar(avatarUrl)} className="aspect-square rounded-full overflow-hidden focus:outline-none focus:ring-4 focus:ring-red-500 transition-all duration-200 hover:scale-110">
+                    <Image 
+                        src={avatarUrl} 
+                        alt="Avatar option" 
+                        width={150}
+                        height={150}
+                        className={`w-full h-full object-cover border-4 transition-all duration-200 ${selectedAvatar === avatarUrl ? 'border-red-500 scale-110' : 'border-transparent hover:border-red-500/50'}`} 
+                    />
+                </button>
+            ))}
+        </div>
         <div className="flex flex-col sm:flex-row gap-4 max-w-md mx-auto"><button onClick={onBack} className="flex-1 px-6 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-lg hover:bg-gray-700/50 transition-colors">Cancel</button><button onClick={handleSave} disabled={!selectedAvatar || isSaving} className="flex-1 px-6 py-3 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg transition-colors flex items-center justify-center gap-2">{isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{isSaving ? 'Saving...' : 'Save Avatar'}</button></div>
       </div>
     );
@@ -706,7 +735,34 @@ const AchievementsContent = () => {
   
   const SettingsContent = ({ onNavigate, user }) => (
     <div className="space-y-8 max-w-3xl mx-auto">
-      <div><h3 className="text-xl font-bold text-red-400 border-b border-red-900/50 pb-3 mb-6">Profile Settings</h3><div className="space-y-4"><div className="flex flex-col sm:flex-row justify-between items-center p-4 lg:p-6 bg-gray-900/50 rounded-lg gap-4"><div className="flex items-center gap-4"><img src={user?.profileImage || 'https://placehold.co/150/E74C3C/FFFFFF?text=AF'} alt="Profile" className="h-16 w-16 rounded-full border-2 border-red-500/50" /><div><div className="text-lg font-semibold text-white">Profile Photo</div><div className="text-sm text-gray-400">Change your avatar</div></div></div><button onClick={() => onNavigate('select-avatar')} className="px-4 py-2 bg-gray-800/50 border border-gray-700 text-white rounded-lg hover:bg-gray-700/50 transition-colors">Change Avatar</button></div><div className="flex flex-col sm:flex-row justify-between items-center p-4 lg:p-6 bg-gray-900/50 rounded-lg gap-4"><div><div className="text-lg font-semibold text-white">Profile Information</div><div className="text-sm text-gray-400">Update your personal details</div></div><button onClick={() => onNavigate('edit-profile')} className="px-4 py-2 bg-gray-800/50 border border-gray-700 text-white rounded-lg hover:bg-gray-700/50 transition-colors">Edit Profile</button></div></div></div>
+      <div>
+        <h3 className="text-xl font-bold text-red-400 border-b border-red-900/50 pb-3 mb-6">Profile Settings</h3>
+        <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between items-center p-4 lg:p-6 bg-gray-900/50 rounded-lg gap-4">
+                <div className="flex items-center gap-4">
+                    <Image 
+                        src={user?.profileImage || 'https://placehold.co/150/E74C3C/FFFFFF?text=AF'} 
+                        alt="Profile" 
+                        width={64}
+                        height={64}
+                        className="h-16 w-16 rounded-full border-2 border-red-500/50" 
+                    />
+                    <div>
+                        <div className="text-lg font-semibold text-white">Profile Photo</div>
+                        <div className="text-sm text-gray-400">Change your avatar</div>
+                    </div>
+                </div>
+                <button onClick={() => onNavigate('select-avatar')} className="px-4 py-2 bg-gray-800/50 border border-gray-700 text-white rounded-lg hover:bg-gray-700/50 transition-colors">Change Avatar</button>
+            </div>
+            <div className="flex flex-col sm:flex-row justify-between items-center p-4 lg:p-6 bg-gray-900/50 rounded-lg gap-4">
+                <div>
+                    <div className="text-lg font-semibold text-white">Profile Information</div>
+                    <div className="text-sm text-gray-400">Update your personal details</div>
+                </div>
+                <button onClick={() => onNavigate('edit-profile')} className="px-4 py-2 bg-gray-800/50 border border-gray-700 text-white rounded-lg hover:bg-gray-700/50 transition-colors">Edit Profile</button>
+            </div>
+        </div>
+      </div>
       <div><h3 className="text-xl font-bold text-red-400 border-b border-red-900/50 pb-3 mb-6">Account Information</h3><div className="space-y-4"><div className="flex flex-col sm:flex-row justify-between items-start p-4 lg:p-6 bg-gray-900/50 rounded-lg gap-4"><div><div className="text-lg font-semibold text-white">Username</div><div className="text-gray-400">{user?.username || 'AnimeFan123'}</div></div></div><div className="flex flex-col sm:flex-row justify-between items-start p-4 lg:p-6 bg-gray-900/50 rounded-lg gap-4"><div><div className="text-lg font-semibold text-white">Email</div><div className="text-gray-400 break-all">{user?.email || 'user@animestream.com'}</div></div></div>{user?.joinDate && (<div className="flex flex-col sm:flex-row justify-between items-start p-4 lg:p-6 bg-gray-900/50 rounded-lg gap-4"><div><div className="text-lg font-semibold text-white">Member Since</div><div className="text-gray-400">{new Date(user.joinDate).toLocaleDateString()}</div></div></div>)}</div></div>
       <div><h3 className="text-xl font-bold text-red-400 border-b border-red-900/50 pb-3 mb-6">Preferences</h3><div className="space-y-4"><div className="flex flex-col sm:flex-row justify-between items-center p-4 lg:p-6 bg-gray-900/50 rounded-lg gap-4"><div><div className="text-lg font-semibold text-white">Notifications</div><div className="text-sm text-gray-400">Manage your notification preferences</div></div><button className="px-4 py-2 bg-gray-800/50 border border-gray-700 text-white rounded-lg hover:bg-gray-700/50 transition-colors">Configure</button></div><div className="flex flex-col sm:flex-row justify-between items-center p-4 lg:p-6 bg-gray-900/50 rounded-lg gap-4"><div><div className="text-lg font-semibold text-white">Privacy</div><div className="text-sm text-gray-400">Control your privacy settings</div></div><button className="px-4 py-2 bg-gray-800/50 border border-gray-700 text-white rounded-lg hover:bg-gray-700/50 transition-colors">Manage</button></div></div></div>
     </div>
@@ -813,7 +869,16 @@ export default function UserProfilePage() {
             <div className="bg-gradient-to-r from-red-900/20 via-red-800/10 to-transparent border border-red-900/30 rounded-2xl p-6 lg:p-8 backdrop-blur-sm">
               <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
                 <div className="flex flex-col sm:flex-row items-center gap-6 flex-1">
-                  <div className="relative"><img src={user?.profileImage || 'https://placehold.co/150/E74C3C/FFFFFF?text=AF'} alt="Profile" className="h-24 w-24 lg:h-32 lg:w-32 rounded-full border-4 border-red-500/50 object-cover" /><div className="absolute -bottom-2 -right-2 bg-green-500 w-6 h-6 lg:w-8 lg:h-8 rounded-full border-4 border-black"></div></div>
+                  <div className="relative">
+                    <Image 
+                        src={user?.profileImage || 'https://placehold.co/150/E74C3C/FFFFFF?text=AF'} 
+                        alt="Profile"
+                        width={128}
+                        height={128} 
+                        className="h-24 w-24 lg:h-32 lg:w-32 rounded-full border-4 border-red-500/50 object-cover" 
+                    />
+                    <div className="absolute -bottom-2 -right-2 bg-green-500 w-6 h-6 lg:w-8 lg:h-8 rounded-full border-4 border-black"></div>
+                  </div>
                   <div className="text-center sm:text-left flex-1">
                     <div className="flex items-center justify-center sm:justify-start gap-2 mb-2">
                         <h1 className="font-bold text-2xl lg:text-4xl">{user?.username || 'Anime Fan'}</h1>
@@ -829,7 +894,7 @@ export default function UserProfilePage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-center gap-3">
-                    <a href="/"><button className="px-4 py-2 bg-blue-600/20 border border-blue-500/50 text-blue-300 rounded-lg hover:bg-blue-600/30 transition-colors text-sm lg:text-base"><Home className="mr-2 h-4 w-4 inline" /> Home</button></a>
+                    <Link href="/"><button className="px-4 py-2 bg-blue-600/20 border border-blue-500/50 text-blue-300 rounded-lg hover:bg-blue-600/30 transition-colors text-sm lg:text-base"><Home className="mr-2 h-4 w-4 inline" /> Home</button></Link>
                     <button onClick={() => { setActiveView('settings'); setActiveSettingsView('main'); }} className="px-4 py-2 bg-gray-800/50 border border-gray-700 text-white rounded-lg hover:bg-gray-700/50 transition-colors text-sm lg:text-base"><Settings className="mr-2 h-4 w-4 inline" /> Settings</button>
                     <button className="px-4 py-2 bg-green-600/20 border border-green-500/50 text-green-300 rounded-lg hover:bg-green-600/30 transition-colors text-sm lg:text-base"><Share2 className="mr-2 h-4 w-4 inline" /> Share</button>
                     <button onClick={handleLogout} className="px-4 py-2 bg-red-600/20 border border-red-500/50 text-red-300 rounded-lg hover:bg-red-600/30 transition-colors text-sm lg:text-base"><LogOut className="mr-2 h-4 w-4 inline" /> Sign Out</button>

@@ -1,5 +1,7 @@
 "use client";
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
 import { 
     Crown, Shield, Star, Award, TrendingUp, User, Settings, 
     LogOut, Loader2, BarChart, MessageSquare, Users, Activity, 
@@ -16,21 +18,21 @@ const Header = () => {
     <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
         <div className="flex items-center gap-8">
-          <a href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
+          <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
             sakuraTV
-          </a>
+          </Link>
           <nav className="hidden md:flex items-center gap-6">
-            <a href="/" className="text-gray-300 hover:text-white transition-colors">Home</a>
-            <a href="/anime-list" className="text-gray-300 hover:text-white transition-colors">Browse</a>
-            <a href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</a>
-            <a href="/community" className="text-[#E50914] font-medium">Community</a>
+            <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
+            <Link href="/anime-list" className="text-gray-300 hover:text-white transition-colors">Browse</Link>
+            <Link href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</Link>
+            <Link href="/community" className="text-[#E50914] font-medium">Community</Link>
           </nav>
         </div>
         
         <div className="flex items-center gap-4">
-          <a href="/anime-list" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
+          <Link href="/anime-list" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
             <Search className="w-5 h-5" />
-          </a>
+          </Link>
           <Login />
         </div>
       </div>
@@ -79,10 +81,10 @@ const ActivityItem = ({ activity }) => (
         <MessageSquare className="w-5 h-5 text-red-400 mt-1 flex-shrink-0" />
         <div className="flex-1 min-w-0">
             <p className="text-sm text-gray-400 mb-2">
-                You commented on <a href={`/anime-detail?id=${activity.animeId?._id}`} className="text-white font-semibold hover:text-red-400 transition-colors">{activity.animeId?.title || 'an anime'}</a>
+                You commented on <Link href={`/anime-detail?id=${activity.animeId?._id}`} className="text-white font-semibold hover:text-red-400 transition-colors">{activity.animeId?.title || 'an anime'}</Link>
             </p>
             <div className="text-sm text-gray-200 p-3 bg-black/30 border-l-2 border-red-500 rounded-r-lg italic">
-                "{activity.content}"
+                &quot;{activity.content}&quot;
             </div>
             <p className="text-xs text-gray-500 mt-2">
                 {new Date(activity.createdAt).toLocaleString()}
@@ -209,16 +211,18 @@ const CommunityProfilePage = () => {
                         {/* Profile Header Section */}
                         <div className="text-center mb-16">
                             <h1 className="text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-white via-red-200 to-white bg-clip-text text-transparent">
-                                Hi! I'm<br />
+                                Hi! I&apos;m<br />
                                 <span className="text-red-400">{user.username}</span>
                             </h1>
                             <div className="flex justify-center items-center gap-16 mb-12">
                                 <div className="text-center">
                                     <div className="relative mb-6">
-                                        <img 
+                                        <Image 
                                             // CORRECTED: Use profile image from the global store for consistency
                                             src={storeUser.profileImage || `https://placehold.co/80x80/E50914/ffffff?text=${userInitial}`} 
-                                            alt={user.username} 
+                                            alt={user.username || 'User profile picture'} 
+                                            width={80}
+                                            height={80}
                                             className="w-20 h-20 rounded-full border-3 border-red-600/50 object-cover mx-auto shadow-xl shadow-red-900/50"
                                         />
                                     </div>
@@ -277,14 +281,16 @@ const CommunityProfilePage = () => {
                                     {watchlistDetails.length > 0 ? (
                                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                                             {watchlistDetails.slice(0, 8).map(item => (
-                                                <a href={`/anime-detail?id=${item.animeId?._id}`} key={item.animeId?._id} className="group">
-                                                    <img 
-                                                        src={item.animeId?.image_url} 
-                                                        alt={item.animeId?.title} 
+                                                <Link href={`/anime-detail?id=${item.animeId?._id}`} key={item.animeId?._id} className="group">
+                                                    <Image 
+                                                        src={item.animeId?.image_url || 'https://placehold.co/200x300/1a1a1a/E50914?text=No+Image'} 
+                                                        alt={item.animeId?.title || 'Anime poster'} 
+                                                        width={200}
+                                                        height={300}
                                                         className="w-full aspect-[2/3] object-cover rounded-lg border-2 border-transparent group-hover:border-red-500 transition-all duration-300"
                                                     />
                                                     <p className="text-xs text-center mt-2 text-gray-300 group-hover:text-white truncate">{item.animeId?.title}</p>
-                                                </a>
+                                                </Link>
                                             ))}
                                         </div>
                                     ) : (

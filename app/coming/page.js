@@ -65,7 +65,7 @@ export default function App() {
           This feature is coming soon!
         </h2>
         <p className="max-w-xl sm:max-w-2xl text-base sm:text-lg text-gray-300 mb-10 sm:mb-12">
-          Get ready for an unparalleled anime streaming experience. We're working hard to bring you a universe of stories. Stay tuned for updates and be the first to know when we launch this feature!
+          Get ready for an unparalleled anime streaming experience. We&apos;re working hard to bring you a universe of stories. Stay tuned for updates and be the first to know when we launch this feature!
         </p>
 
         {/* Subscription Form */}
@@ -90,7 +90,7 @@ export default function App() {
               </button>
             </form>
             {errorMessage && <p className="text-red-400 mt-2 text-sm">{errorMessage}</p>}
-            {subscribed && <p className="text-green-400 mt-2 text-sm">Thank you! We'll notify you at launch.</p>}
+            {subscribed && <p className="text-green-400 mt-2 text-sm">Thank you! We&apos;ll notify you at launch.</p>}
         </div>
 
         {/* Social Media Links & Back Button */}

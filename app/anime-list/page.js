@@ -1,6 +1,8 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
+import Image from 'next/image'; // Import next/image
+import Link from 'next/link'; // Import next/link
 import { useProfileStore } from '@/lib/profileStore'; // Zustand store import karein
 import Login from "../login/page"; // Login component import karein
 import { useRouter } from 'next/navigation'; // useRouter import karein
@@ -180,12 +182,13 @@ const AnimeCard = ({ anime }) => {
   return (
     <div className="group relative bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300 hover:shadow-xl hover:shadow-black/20 transform hover:-translate-y-1">
       <div className="aspect-[3/4] relative overflow-hidden">
-        <img
+        {/* FIXED: Replaced <img> with next/image <Image> */}
+        <Image
           src={imageError ? 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image' : anime.image_url}
           alt={anime.title}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          layout="fill"
+          className="object-cover transition-transform duration-500 group-hover:scale-110"
           onError={() => setImageError(true)}
-          loading="lazy"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
         
@@ -565,13 +568,15 @@ const Header = () => {
     <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
         <div className="flex items-center gap-8">
-          <a href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
+          {/* FIXED: Replaced <a> with next/link <Link> */}
+          <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
             sakuraTV
-          </a>
+          </Link>
           <nav className="hidden md:flex items-center gap-6">
-            <a href="/" className="text-gray-300 hover:text-white transition-colors">Home</a>
-            <a href="/anime-list" className="text-[#E50914] font-medium">Browse</a>
-            <a href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</a>
+            {/* FIXED: Replaced <a> with next/link <Link> */}
+            <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
+            <Link href="/anime-list" className="text-[#E50914] font-medium">Browse</Link>
+            <Link href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</Link>
           </nav>
         </div>
         

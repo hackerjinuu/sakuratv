@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Home, ArrowLeft } from 'lucide-react';
 
 export default function Custom404Page() {
@@ -19,16 +20,15 @@ export default function Custom404Page() {
           {/* Glow behind */}
           <div className="absolute inset-0 bg-red-500/5 rounded-full blur-3xl -z-10"></div>
 
-          {/* Image - now responsive */}
+          {/* Image - now responsive and optimized */}
           <div className="text-center">
-            <img
+            <Image
               src="/sukuna.png"
               alt="Sukuna"
+              width={500}
+              height={500}
               className="block w-64 h-auto sm:w-80 md:w-96 lg:w-[500px] shadow-lg object-contain relative z-10"
-              draggable={false}
-              onError={(e) => {
-                e.target.style.display = 'none'; // Hide broken image icon
-              }}
+              priority
             />
           </div>
         </div>

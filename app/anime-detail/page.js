@@ -1,6 +1,8 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import Image from 'next/image';
 import {
   Play, Star, Bookmark, Heart, Share2, AlertCircle, ArrowLeft, Users, Trophy, Film, Calendar, Clock, Tag, Tv
 } from 'lucide-react';
@@ -28,9 +30,22 @@ class AnimeDetailsApiService {
 
 // Custom hook for local storage that is safe for SSR (avoids hydration errors)
 const useLocalStorage = (key, initialValue) => {
-  const [storedValue, setStoredValue] = useState(initialValue);
+  const [storedValue, setStoredValue] = useState(() => {
+    // This function now runs only on the client, preventing SSR errors.
+    if (typeof window === 'undefined') {
+      return initialValue;
+    }
+    try {
+      const item = window.localStorage.getItem(key);
+      return item ? JSON.parse(item) : initialValue;
+    } catch (error) {
+      console.error(`Error reading localStorage key "${key}":`, error);
+      return initialValue;
+    }
+  });
 
   useEffect(() => {
+    // This effect now only runs on the client side to sync changes.
     try {
       const item = window.localStorage.getItem(key);
       if (item) {
@@ -38,9 +53,9 @@ const useLocalStorage = (key, initialValue) => {
       }
     } catch (error) {
       console.error(`Error reading localStorage key "${key}":`, error);
-      setStoredValue(initialValue);
+      // No need to set initial value here again as it's done in useState
     }
-  }, []); 
+  }, [key]); // Dependency array is minimal as we only need to read once per key.
 
   const setValue = (value) => {
     try {
@@ -55,6 +70,7 @@ const useLocalStorage = (key, initialValue) => {
   };
   return [storedValue, setValue];
 };
+
 
 // Components
 const LoadingSpinner = () => (
@@ -207,9 +223,9 @@ const AnimeDetailsPage = () => {
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <a href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
+            <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
               sakuraTV
-            </a>
+            </Link>
             <button 
               onClick={() => navigator.clipboard.writeText(window.location.href)} 
               className="text-gray-400 hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-700/50"
@@ -222,22 +238,28 @@ const AnimeDetailsPage = () => {
       
       <section className="relative min-h-[60vh] md:min-h-[500px] flex items-end">
         <div className="absolute inset-0">
-          <img 
+          <Image 
             src={anime.image_url} 
             alt={anime.title} 
-            className="w-full h-full object-cover object-center opacity-30" 
+            fill
+            style={{objectFit:"cover"}}
+            className="opacity-30" 
             onError={(e) => { e.target.style.display='none'; }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent" />
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 w-full pb-8 pt-24">
           <div className="flex flex-col lg:flex-row gap-8 items-center lg:items-end">
-            <img 
-              src={anime.image_url} 
-              alt={anime.title} 
-              className="w-48 sm:w-56 h-auto object-cover rounded-xl shadow-2xl flex-shrink-0 border border-gray-700" 
-              onError={(e) => { e.target.src = 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image'; }}
-            />
+            <div className="w-48 sm:w-56 flex-shrink-0">
+               <Image 
+                src={anime.image_url} 
+                alt={anime.title} 
+                width={224}
+                height={336}
+                className="w-full h-auto object-cover rounded-xl shadow-2xl border border-gray-700" 
+                onError={(e) => { e.target.src = 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image'; }}
+              />
+            </div>
             <div className="flex-1 text-center lg:text-left">
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold mb-4 text-white">
                 {anime.title_english || anime.title}

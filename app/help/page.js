@@ -1,6 +1,6 @@
-
 "use client";
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { Search, ChevronDown, ChevronUp, MessageCircle, X, Send, Clock, Users, CheckCircle, Star, Zap, Shield, BookOpen, Phone, Mail, HelpCircle, Ticket, ExternalLink, TrendingUp } from 'lucide-react';
 
 const HelpCenter = () => {
@@ -312,16 +312,16 @@ const HelpCenter = () => {
       {/* Enhanced Header */}
       <header className={`bg-black/95 backdrop-blur-md border-b transition-all duration-300 py-4 sticky top-0 z-[100] ${isScrolled ? 'border-red-600/30 shadow-lg shadow-red-600/10' : 'border-red-600/20'}`}>
         <nav className="max-w-7xl mx-auto px-4 sm:px-8 flex justify-between items-center">
-          <a href="/" className="flex items-center space-x-2 group">
+          <Link href="/" className="flex items-center space-x-2 group">
             <div className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-red-600 via-red-500 to-red-400 bg-clip-text text-transparent">
               SakuraTV
             </div>
             <div className="w-2 h-2 bg-red-600 rounded-full animate-pulse"></div>
-          </a>
+          </Link>
           
           {/* Desktop Navigation */}
           <ul className="hidden md:flex gap-8 list-none items-center">
-            <li><a href="/" className="text-white no-underline transition-all duration-200 hover:text-red-400 hover:scale-105">Home</a></li>
+            <li><Link href="/" className="text-white no-underline transition-all duration-200 hover:text-red-400 hover:scale-105">Home</Link></li>
             <li><a href="#faq" className="text-white no-underline transition-all duration-200 hover:text-red-400 hover:scale-105">FAQ</a></li>
             <li><a href="#contact" className="text-white no-underline transition-all duration-200 hover:text-red-400 hover:scale-105">Contact</a></li>
             <li><a href="#guides" className="text-white no-underline transition-all duration-200 hover:text-red-400 hover:scale-105">Guides</a></li>
@@ -349,7 +349,7 @@ const HelpCenter = () => {
         {isMenuOpen && (
           <div className="md:hidden absolute top-full left-0 w-full bg-black/95 backdrop-blur-md border-b border-red-600/20 z-[99]">
             <ul className="flex flex-col items-center gap-6 list-none p-8">
-              <li><a href="/" className="text-white text-lg no-underline transition-colors duration-200 hover:text-red-400" onClick={() => setIsMenuOpen(false)}>Home</a></li>
+              <li><Link href="/" className="text-white text-lg no-underline transition-colors duration-200 hover:text-red-400" onClick={() => setIsMenuOpen(false)}>Home</Link></li>
               <li><a href="#faq" className="text-white text-lg no-underline transition-colors duration-200 hover:text-red-400" onClick={() => setIsMenuOpen(false)}>FAQ</a></li>
               <li><a href="#contact" className="text-white text-lg no-underline transition-colors duration-200 hover:text-red-400" onClick={() => setIsMenuOpen(false)}>Contact</a></li>
               <li><a href="#guides" className="text-white text-lg no-underline transition-colors duration-200 hover:text-red-400" onClick={() => setIsMenuOpen(false)}>Guides</a></li>
