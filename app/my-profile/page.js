@@ -18,7 +18,7 @@ import {
 // ====================================================================================
 
 // API base URL
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
 
 // A helper function for authenticated API requests
 const apiRequest = async (endpoint, options = {}) => {
