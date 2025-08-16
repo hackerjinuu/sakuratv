@@ -410,4 +410,12 @@ const VideoPlayerPage = () => {
   );
 };
 
-export default VideoPlayerPage;
+const VideoPlayerPageWithSuspense = () => {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <VideoPlayerPage />
+    </Suspense>
+  );
+};
+
+export default VideoPlayerPageWithSuspense;
