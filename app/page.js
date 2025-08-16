@@ -241,6 +241,9 @@ const Header = () => {
         </div>
         
         <div className="flex items-center gap-4">
+          <a href="/community" className=  "text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
+          community
+          </a>
           <a href="/anime-list" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
             <Search className="w-5 h-5" />
           </a>

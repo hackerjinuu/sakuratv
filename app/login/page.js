@@ -14,7 +14,8 @@ import {
   Eye,
   EyeOff,
   UserPlus,
-  Loader2
+  Loader2,
+  Shield
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -422,7 +423,14 @@ export default function UserProfilePanel() {
                </AvatarFallback>
             </Avatar>
             <div className="flex flex-col space-y-1">
-              <p className="text-sm font-medium leading-none text-white">{user?.username || 'Guest User'}</p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-medium leading-none text-white">{user?.username || 'Guest User'}</p>
+                {user?.role === 'admin' && (
+                  <span className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <Shield size={10} /> ADMIN
+                  </span>
+                )}
+              </div>
               <p className="text-xs leading-none text-gray-400">{user?.email || 'no-email@example.com'}</p>
             </div>
           </div>

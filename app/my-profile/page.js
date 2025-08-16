@@ -1,15 +1,15 @@
-
 "use client";
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   User, History, Heart, Bell, Settings, LogOut, ChevronRight, Share2,
   LogIn, Eye, EyeOff, UserPlus, Loader2, Play, Star, Clock, Download, 
   ArrowLeft, ServerCrash, Home, Edit3, Calendar, Trophy, Filter,
   Search, MoreVertical, Grid, List, TrendingUp, Award, Target,
   Bookmark, ChevronDown, Menu, X, Plus, Trash2, BarChart3, MapPin,
-  MessageCircle, Users, Zap, Flame as Fire, Activity
+  MessageCircle, Users, Zap, Flame as Fire, Activity, Shield, Gift
 } from 'lucide-react';
 
 // ====================================================================================
@@ -283,6 +283,9 @@ const api = {
       { id: 5, name: 'Streak Master', description: 'Watch anime for 30 consecutive days', unlocked: true, icon: Fire, rarity: 'legendary' },
       { id: 6, name: 'Social Butterfly', description: 'Follow 100+ users', unlocked: false, icon: Users, rarity: 'rare' }
     ];
+  },
+  getRewardHistory: async () => {
+    return apiRequest('/user/reward-history');
   }
 };
 
@@ -408,6 +411,64 @@ const StatsCard = ({ icon: Icon, title, value, subtitle, color = "red", trend })
   };
 
 // --- Content Components ---
+
+const RewardHistoryContent = () => {
+    const [history, setHistory] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchHistory = async () => {
+            setIsLoading(true);
+            try {
+                const data = await api.getRewardHistory();
+                setHistory(data.rewardHistory || []);
+            } catch (error) {
+                console.error("Failed to fetch reward history:", error);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchHistory();
+    }, []);
+
+    if (isLoading) {
+        return <div className="flex justify-center items-center p-8"><Loader2 className="h-8 w-8 animate-spin text-red-500" /></div>;
+    }
+
+    if (history.length === 0) {
+        return (
+            <div className="text-center text-gray-500 py-16">
+                <Gift className="mx-auto h-12 w-12 mb-4 opacity-50" />
+                <p className="text-lg">No rewards earned yet.</p>
+                <p>Interact with the community to earn XP!</p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="overflow-x-auto">
+            <table className="min-w-full bg-gray-900/50 rounded-lg">
+                <thead className="bg-red-900/20">
+                    <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-red-300 uppercase tracking-wider">Reason</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-red-300 uppercase tracking-wider">XP Earned</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-red-300 uppercase tracking-wider">Date</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-800">
+                    {history.map((item, index) => (
+                        <tr key={index} className="hover:bg-gray-800/50 transition-colors">
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-white">{item.reason}</td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-green-400">+{item.amount} XP</td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-400">{new Date(item.date).toLocaleString()}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
 
 const WatchlistContent = () => {
     const { watchlist, toggleWatchlist } = useProfileStore(); // Get toggle function from store
@@ -659,6 +720,7 @@ export default function UserProfilePage() {
     const [profileStats, setProfileStats] = useState(null);
     const [statsLoading, setStatsLoading] = useState(true);
     const [statsError, setStatsError] = useState(null);
+    const router = useRouter();
     
     // Using the real Zustand store now.
     const { isLoggedIn, user, logout, updateUser, watchlist, favorites } = useProfileStore();
@@ -698,9 +760,13 @@ export default function UserProfilePage() {
       { id: 'favorites', label: 'Favorites', icon: Star, description: `${favorites.length} top picks`, color: 'yellow' },
       { id: 'history', label: 'Recently Watched', icon: History, description: 'View watch history', color: 'blue' },
       { id: 'achievements', label: 'Achievements', icon: Trophy, description: 'Your accomplishments', color: 'purple' },
-      { id: 'downloads', label: 'Downloads', icon: Download, description: 'Offline content', color: 'green' },
-      { id: 'analytics', label: 'Watch Analytics', icon: BarChart3, description: 'Your viewing stats', color: 'orange' },
+      { id: 'community', label: 'Community Zone', icon: Users, description: 'Your rank and badges', color: 'green' },
+      { id: 'reward-history', label: 'Reward History', icon: Gift, description: 'View your XP earnings', color: 'orange' },
     ];
+
+    if (user?.role === 'admin') {
+        menuItems.push({ id: 'manage-comments', label: 'Manage Comments', icon: Shield, description: 'Admin: Moderate comments', color: 'gray' });
+    }
     
     const viewComponents = {
       'dashboard': null,
@@ -709,6 +775,7 @@ export default function UserProfilePage() {
       'history': { title: "Recently Watched", icon: History, content: <HistoryContent /> },
       'favorites': { title: "Favorites", icon: Star, content: <FavoritesContent /> },
       'achievements': { title: "Achievements", icon: Trophy, content: <AchievementsContent /> },
+      'reward-history': { title: "Reward History", icon: Gift, content: <RewardHistoryContent /> },
       'downloads': { title: "Downloads", icon: Download, content: <div className="text-center text-gray-500 py-16"><Download className="mx-auto h-12 w-12 mb-4 opacity-50" /><p className="text-lg">Downloads feature coming soon!</p></div> },
       'analytics': { title: "Watch Analytics", icon: BarChart3, content: <div className="text-center text-gray-500 py-16"><BarChart3 className="mx-auto h-12 w-12 mb-4 opacity-50" /><p className="text-lg">Analytics dashboard coming soon!</p></div> },
     };
@@ -729,6 +796,16 @@ export default function UserProfilePage() {
     const CurrentView = viewComponents[activeView];
     const handleSettingsBack = () => { if (activeSettingsView !== 'main') setActiveSettingsView('main'); else setActiveView('dashboard'); };
   
+    const handleViewChange = (viewId) => {
+        if (viewId === 'manage-comments') {
+            router.push('/manage-comments');
+        } else if (viewId === 'community') {
+            router.push('/community');
+        } else {
+            setActiveView(viewId);
+        }
+    }
+
     return (
       <div className="min-h-screen w-full bg-gradient-to-br from-black via-gray-950 to-black text-white">
         <div className="max-w-7xl mx-auto flex flex-col min-h-screen p-4 lg:p-8">
@@ -738,7 +815,14 @@ export default function UserProfilePage() {
                 <div className="flex flex-col sm:flex-row items-center gap-6 flex-1">
                   <div className="relative"><img src={user?.profileImage || 'https://placehold.co/150/E74C3C/FFFFFF?text=AF'} alt="Profile" className="h-24 w-24 lg:h-32 lg:w-32 rounded-full border-4 border-red-500/50 object-cover" /><div className="absolute -bottom-2 -right-2 bg-green-500 w-6 h-6 lg:w-8 lg:h-8 rounded-full border-4 border-black"></div></div>
                   <div className="text-center sm:text-left flex-1">
-                    <h1 className="font-bold text-2xl lg:text-4xl mb-2">{user?.username || 'Anime Fan'}</h1>
+                    <div className="flex items-center justify-center sm:justify-start gap-2 mb-2">
+                        <h1 className="font-bold text-2xl lg:text-4xl">{user?.username || 'Anime Fan'}</h1>
+                        {user?.role === 'admin' && (
+                            <span className="bg-red-600 text-white text-xs font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
+                                <Shield size={12} /> ADMIN
+                            </span>
+                        )}
+                    </div>
                     <p className="text-gray-400 mb-2 break-all">{user?.email || ''}</p>
                     {user?.bio && <p className="text-gray-300 text-sm lg:text-base max-w-lg">{user.bio}</p>}
                     {user?.location && <div className="flex items-center justify-center sm:justify-start gap-1 mt-2 text-gray-400 text-sm"><MapPin className="h-4 w-4" />{user.location}</div>}
@@ -770,7 +854,7 @@ export default function UserProfilePage() {
                   )}
                 </section>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {menuItems.map((item) => <button key={item.id} onClick={() => setActiveView(item.id)} className="group text-left p-6 lg:p-8 rounded-2xl bg-gradient-to-br from-gray-900/50 to-gray-950/50 hover:from-red-900/20 hover:to-red-950/20 border border-gray-800/50 hover:border-red-500/30 transition-all duration-300 transform hover:scale-105 hover:shadow-2xl hover:shadow-red-900/20"><div className="flex items-center justify-between mb-4"><div className={`p-4 bg-${item.color}-500/20 rounded-xl group-hover:bg-${item.color}-500/30 transition-colors`}><item.icon className={`h-8 w-8 text-${item.color}-400`} /></div><ChevronRight className="h-6 w-6 text-gray-600 group-hover:text-red-400 transition-colors transform group-hover:translate-x-1" /></div><div><div className="font-semibold text-lg lg:text-xl mb-2 text-white group-hover:text-red-100 transition-colors">{item.label}</div><div className="text-sm lg:text-base text-gray-500 group-hover:text-gray-400 transition-colors">{item.description}</div></div></button>)}
+                  {menuItems.map((item) => <button key={item.id} onClick={() => handleViewChange(item.id)} className="group text-left p-6 lg:p-8 rounded-2xl bg-gradient-to-br from-gray-900/50 to-gray-950/50 hover:from-red-900/20 hover:to-red-950/20 border border-gray-800/50 hover:border-red-500/30 transition-all duration-300 transform hover:scale-105 hover:shadow-2xl hover:shadow-red-900/20"><div className="flex items-center justify-between mb-4"><div className={`p-4 bg-${item.color}-500/20 rounded-xl group-hover:bg-${item.color}-500/30 transition-colors`}><item.icon className={`h-8 w-8 text-${item.color}-400`} /></div><ChevronRight className="h-6 w-6 text-gray-600 group-hover:text-red-400 transition-colors transform group-hover:translate-x-1" /></div><div><div className="font-semibold text-lg lg:text-xl mb-2 text-white group-hover:text-red-100 transition-colors">{item.label}</div><div className="text-sm lg:text-base text-gray-500 group-hover:text-gray-400 transition-colors">{item.description}</div></div></button>)}
                 </div>
               </div>
             ) : activeView === 'settings' ? (

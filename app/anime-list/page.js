@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { useProfileStore } from '@/lib/profileStore'; // Zustand store import karein
 import Login from "../login/page"; // Login component import karein
+import { useRouter } from 'next/navigation'; // useRouter import karein
 
 // API Configuration
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
@@ -137,6 +138,7 @@ const SortOption = ({ value, label, currentSort, onSortChange }) => (
 );
 
 const AnimeCard = ({ anime }) => {
+  const router = useRouter(); // router ko initialize karein
   const { isLoggedIn, favorites, watchlist, toggleFavorites, toggleWatchlist } = useProfileStore();
   const [imageError, setImageError] = useState(false);
   const [loading, setLoading] = useState({ favorite: false, watchlist: false });
@@ -171,9 +173,8 @@ const AnimeCard = ({ anime }) => {
   };
 
   const handleCardClick = () => {
-    if (typeof window !== 'undefined') {
-      window.open(`/anime-detail?id=${anime._id}`, '_blank');
-    }
+    // window.open ke bajaye router.push ka istemal karein
+    router.push(`/anime-detail?id=${anime._id}`);
   };
 
   return (
