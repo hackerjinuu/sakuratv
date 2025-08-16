@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -73,15 +73,58 @@ const useLocalStorage = (key, initialValue) => {
 
 
 // Components
-const LoadingSpinner = () => (
-  <div className="flex items-center justify-center p-8">
-    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#E50914]"></div>
-  </div>
-);
-
 const Skeleton = ({ className }) => (
   <div className={`animate-pulse rounded-md bg-gray-700/50 ${className}`} />
 );
+
+// Loading skeleton for the entire page, used as Suspense fallback
+const PageSkeleton = () => (
+  <div className="min-h-screen bg-[#0B0B0B] text-gray-300">
+    <header className="bg-[#18181B]/80 backdrop-blur-md border-b border-gray-800 sticky top-0 z-40">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+        <div className="flex items-center justify-between">
+          <Skeleton className="w-8 h-8 rounded-full" />
+          <Skeleton className="w-32 h-8" />
+          <Skeleton className="w-8 h-8 rounded-full" />
+        </div>
+      </div>
+    </header>
+
+    <section className="relative min-h-[50vh] md:min-h-[400px] flex items-end">
+      <Skeleton className="absolute inset-0" />
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 w-full pb-8 pt-24">
+        <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-center md:items-end">
+          <Skeleton className="w-40 sm:w-48 h-64 sm:h-72 rounded-lg flex-shrink-0" />
+          <div className="flex-1 text-center md:text-left space-y-4">
+            <Skeleton className="h-12 w-3/4 mx-auto md:mx-0" />
+            <Skeleton className="h-6 w-2/3 mx-auto md:mx-0" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <div className="flex gap-3 justify-center md:justify-start">
+              <Skeleton className="h-12 w-32" />
+              <Skeleton className="h-12 w-12" />
+              <Skeleton className="h-12 w-12" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 space-y-6">
+          <Skeleton className="h-64 w-full rounded-xl" />
+          <Skeleton className="h-32 w-full rounded-xl" />
+        </div>
+        <div className="space-y-6">
+          <Skeleton className="h-64 w-full rounded-xl" />
+          <Skeleton className="h-48 w-full rounded-xl" />
+        </div>
+      </div>
+    </main>
+  </div>
+);
+
 
 // Main Page Component
 const AnimeDetailsPage = () => {
@@ -135,56 +178,7 @@ const AnimeDetailsPage = () => {
   const toggleFavorites = () => setFavorites(prev => prev.includes(animeId) ? prev.filter(id => id !== animeId) : [...prev, animeId]);
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[#0B0B0B] text-gray-300">
-        <style jsx global>{`
-          .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-        `}</style>
-
-        <header className="bg-[#18181B]/80 backdrop-blur-md border-b border-gray-800 sticky top-0 z-40">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
-            <div className="flex items-center justify-between">
-              <Skeleton className="w-8 h-8 rounded-full" />
-              <Skeleton className="w-32 h-8" />
-              <Skeleton className="w-8 h-8 rounded-full" />
-            </div>
-          </div>
-        </header>
-
-        <section className="relative min-h-[50vh] md:min-h-[400px] flex items-end">
-          <Skeleton className="absolute inset-0" />
-          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 w-full pb-8 pt-24">
-            <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-center md:items-end">
-              <Skeleton className="w-40 sm:w-48 h-64 sm:h-72 rounded-lg flex-shrink-0" />
-              <div className="flex-1 text-center md:text-left space-y-4">
-                <Skeleton className="h-12 w-3/4 mx-auto md:mx-0" />
-                <Skeleton className="h-6 w-2/3 mx-auto md:mx-0" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-5/6" />
-                <div className="flex gap-3 justify-center md:justify-start">
-                  <Skeleton className="h-12 w-32" />
-                  <Skeleton className="h-12 w-12" />
-                  <Skeleton className="h-12 w-12" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 space-y-6">
-              <Skeleton className="h-64 w-full rounded-xl" />
-              <Skeleton className="h-32 w-full rounded-xl" />
-            </div>
-            <div className="space-y-6">
-              <Skeleton className="h-64 w-full rounded-xl" />
-              <Skeleton className="h-48 w-full rounded-xl" />
-            </div>
-          </div>
-        </main>
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   if (error || !anime) {
@@ -244,6 +238,7 @@ const AnimeDetailsPage = () => {
             fill
             style={{objectFit:"cover"}}
             className="opacity-30" 
+            priority
             onError={(e) => { e.target.style.display='none'; }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent" />
@@ -518,4 +513,13 @@ const AnimeDetailsPage = () => {
   );
 };
 
-export default AnimeDetailsPage;
+// This is the new wrapper component that includes the Suspense boundary.
+const AnimeDetailsPageWithSuspense = () => {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <AnimeDetailsPage />
+    </Suspense>
+  );
+};
+
+export default AnimeDetailsPageWithSuspense;
