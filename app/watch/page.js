@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { ChevronLeft, ChevronRight, Play, Heart, MessageCircle, Server, Users, Mic, Star, Send, ThumbsUp, MoreHorizontal, Flag, AlertCircle, Eye, EyeOff, Shield } from 'lucide-react';
@@ -57,6 +57,37 @@ const LoadingSpinner = ({ size = 'md' }) => {
   );
 };
 
+const Skeleton = ({ className }) => (
+    <div className={`animate-pulse rounded-md bg-gray-700/50 ${className}`} />
+);
+
+const PageSkeleton = () => (
+    <div className="min-h-screen bg-[#0B0B0B] text-white">
+        <header className="bg-black/50 backdrop-blur-sm border-b border-gray-800 sticky top-0 z-40">
+            <div className="max-w-8xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-4">
+                <Skeleton className="w-6 h-6" />
+                <Skeleton className="w-32 h-8" />
+            </div>
+        </header>
+        <div className="max-w-8xl mx-auto px-4 sm:px-6 py-6">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
+                <div className="xl:col-span-8">
+                    <Skeleton className="aspect-video w-full rounded-xl mb-6" />
+                    <Skeleton className="h-24 w-full rounded-xl mb-6" />
+                    <div className="flex justify-between mb-6">
+                        <Skeleton className="h-10 w-48 rounded-lg" />
+                        <Skeleton className="h-10 w-48 rounded-lg" />
+                    </div>
+                    <Skeleton className="h-96 w-full rounded-xl" />
+                </div>
+                <div className="xl:col-span-4">
+                    <Skeleton className="h-screen w-full rounded-xl" />
+                </div>
+            </div>
+        </div>
+    </div>
+);
+
 const VideoServerSelector = ({ servers, currentServer, onServerChange }) => {
   const [isOpen, setIsOpen] = useState(false);
   return (
@@ -85,7 +116,6 @@ const CommentItem = ({ comment, onReply, onLike, currentUserId }) => {
     const [showOptions, setShowOptions] = useState(false);
     const [isReplying, setIsReplying] = useState(false);
     const [replyContent, setReplyContent] = useState('');
-    const [isSpoilerVisible, setIsSpoilerVisible] = useState(false);
     const [isReplySpoiler, setIsReplySpoiler] = useState(false);
   
     const handleReplySubmit = () => {
