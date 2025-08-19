@@ -11,7 +11,7 @@ import { getAuthToken } from '@/lib/profileStore';
 
 // API Service for anime details
 class AnimeDetailsApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
 
   static async request(endpoint) {
     const url = `${this.baseUrl}${endpoint}`;

@@ -13,7 +13,7 @@ import { getAuthToken } from '@/lib/profileStore'; // Assuming this exists
 
 // API Service Layer for backend integration
 class ApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
 
   static async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint}`;
