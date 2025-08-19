@@ -4,12 +4,14 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
-  Play, Star, Bookmark, Heart, Share2, AlertCircle, ArrowLeft, Users, Trophy, Film, Calendar, Clock, Tag, Tv
+  Play, Star, Bookmark, Heart, Share2, AlertCircle, ArrowLeft, Users, Trophy, Film, Calendar, Clock, Tag, Tv, Search
 } from 'lucide-react';
+import Login from "../login/page";
+import { getAuthToken } from '@/lib/profileStore';
 
 // API Service for anime details
 class AnimeDetailsApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
   static async request(endpoint) {
     const url = `${this.baseUrl}${endpoint}`;
@@ -77,19 +79,40 @@ const Skeleton = ({ className }) => (
   <div className={`animate-pulse rounded-md bg-gray-700/50 ${className}`} />
 );
 
-// Loading skeleton for the entire page, used as Suspense fallback
-const PageSkeleton = () => (
-  <div className="min-h-screen bg-[#0B0B0B] text-gray-300">
-    <header className="bg-[#18181B]/80 backdrop-blur-md border-b border-gray-800 sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
-        <div className="flex items-center justify-between">
-          <Skeleton className="w-8 h-8 rounded-full" />
-          <Skeleton className="w-32 h-8" />
-          <Skeleton className="w-8 h-8 rounded-full" />
+// New Header Component from page.js
+const Header = () => {
+  return (
+    <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
+        <div className="flex items-center gap-8">
+          <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
+            sakuraTV
+          </Link>
+          <nav className="hidden md:flex items-center gap-6">
+            <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
+            <Link href="/anime-list" className="text-gray-300 hover:text-white transition-colors">Browse</Link>
+            <Link href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</Link>
+          </nav>
+        </div>
+        
+        <div className="flex items-center gap-4">
+          <Link href="/community" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
+            community
+          </Link>
+          <Link href="/anime-list" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
+            <Search className="w-5 h-5" />
+          </Link>
+          <Login />
         </div>
       </div>
     </header>
+  );
+};
 
+// Loading skeleton for the entire page, used as Suspense fallback
+const PageSkeleton = () => (
+  <div className="min-h-screen bg-[#0B0B0B] text-gray-300">
+    <Header />
     <section className="relative min-h-[50vh] md:min-h-[400px] flex items-end">
       <Skeleton className="absolute inset-0" />
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 w-full pb-8 pt-24">
@@ -208,27 +231,7 @@ const AnimeDetailsPage = () => {
         .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
       `}</style>
 
-      <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
-          <div className="flex items-center justify-between">
-            <button 
-              onClick={() => router.back()} 
-              className="text-gray-400 hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-700/50"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
-              sakuraTV
-            </Link>
-            <button 
-              onClick={() => navigator.clipboard.writeText(window.location.href)} 
-              className="text-gray-400 hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-700/50"
-            >
-              <Share2 className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-      </header>
+      <Header />
       
       <section className="relative min-h-[60vh] md:min-h-[500px] flex items-end">
         <div className="absolute inset-0">
@@ -239,7 +242,7 @@ const AnimeDetailsPage = () => {
             style={{objectFit:"cover"}}
             className="opacity-30" 
             priority
-            onError={(e) => { e.target.style.display='none'; }}
+            onError={(e) => { e.target.src = 'https://placehold.co/1200x500/1a1a1a/666666?text=Featured+Anime'; }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent" />
         </div>

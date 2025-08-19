@@ -1,4 +1,4 @@
-"use client";
+'use client';
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Search, ChevronDown, ChevronUp, MessageCircle, X, Send, Clock, Users, CheckCircle, Star, Zap, Shield, BookOpen, Phone, Mail, HelpCircle, Ticket, ExternalLink, TrendingUp } from 'lucide-react';
@@ -328,9 +328,11 @@ const HelpCenter = () => {
             <li>
               <div className="flex items-center space-x-2 px-3 py-1 bg-red-600/20 border border-red-600/30 rounded-full">
                 <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-                <span className="text-xs text-gray-300">{onlineUsers} online</span>
+                <span className="text-xs text-gray-300">{onlineUsers} agents online</span>
               </div>
             </li>
+            {/* Real-time clock display */}
+            <li className="text-sm text-gray-400">{currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</li>
           </ul>
 
           {/* Mobile Menu Button */}

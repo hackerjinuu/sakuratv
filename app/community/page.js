@@ -1,18 +1,19 @@
-"use client";
+'use client';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { 
-    Crown, Shield, Star, Award, TrendingUp, User, Settings, 
-    LogOut, Loader2, BarChart, MessageSquare, Users, Activity, 
+import {
+    Crown, Shield, Star, Award, TrendingUp, User, Settings,
+    LogOut, Loader2, BarChart, MessageSquare, Users, Activity,
     Heart, Bookmark, Eye, ChevronRight, Search, AlertTriangle
 } from 'lucide-react';
 // Import the shared apiRequest function from the store
 import { useProfileStore, apiRequest } from '@/lib/profileStore';
-import Login from '../login/page'; 
+import Login from '../login/page';
 
 // --- UI Components ---
 
+// Corrected Header Component to match the home page layout
 const Header = () => {
   return (
     <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
@@ -21,15 +22,20 @@ const Header = () => {
           <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
             sakuraTV
           </Link>
+          {/* Main navigation links */}
           <nav className="hidden md:flex items-center gap-6">
             <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
             <Link href="/anime-list" className="text-gray-300 hover:text-white transition-colors">Browse</Link>
             <Link href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</Link>
-            <Link href="/community" className="text-[#E50914] font-medium">Community</Link>
           </nav>
         </div>
-        
+
+        {/* Action links/icons on the right */}
         <div className="flex items-center gap-4">
+          {/* Active "Community" link with the correct styling */}
+          <Link href="/community" className="text-[#E50914] font-medium">
+            Community
+          </Link>
           <Link href="/anime-list" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
             <Search className="w-5 h-5" />
           </Link>
@@ -40,21 +46,21 @@ const Header = () => {
   );
 };
 
-const RewardBadge = ({ title, icon, requirement, isActive = false, isCompleted = false, progress = 0, index, totalMilestones }) => (
+const RewardBadge = ({ title, icon, requirement, isCompleted = false, progress = 0, index, totalMilestones }) => (
     <div className="flex flex-col items-center text-center relative">
         {index < totalMilestones - 1 && (
             <div className="absolute top-8 left-1/2 w-full h-0.5 bg-gray-600 z-0">
-                <div 
+                <div
                     className="h-full bg-gradient-to-r from-red-600 to-red-500 transition-all duration-500"
-                    style={{ width: isCompleted ? '100%' : (isActive ? `${progress}%` : '0%') }}
+                    style={{ width: isCompleted ? '100%' : `${progress}%` }}
                 ></div>
             </div>
         )}
         <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-2 border-2 transition-all duration-300 relative z-10 ${
-            isCompleted 
-                ? 'bg-red-600 border-red-500 text-white shadow-lg shadow-red-500/50' 
-                : isActive 
-                    ? 'bg-red-700 border-red-600 text-white shadow-md shadow-red-600/30' 
+            isCompleted
+                ? 'bg-red-600 border-red-500 text-white shadow-lg shadow-red-500/50'
+                : progress > 0
+                    ? 'bg-red-700 border-red-600 text-white shadow-md shadow-red-600/30'
                     : 'bg-gray-800 border-gray-600 text-gray-400'
         }`}>
             <span className="text-2xl">{icon}</span>
@@ -81,7 +87,7 @@ const ActivityItem = ({ activity }) => (
         <MessageSquare className="w-5 h-5 text-red-400 mt-1 flex-shrink-0" />
         <div className="flex-1 min-w-0">
             <p className="text-sm text-gray-400 mb-2">
-                You commented on <Link href={`/anime-detail?id=${activity.animeId?._id}`} className="text-white font-semibold hover:text-red-400 transition-colors">{activity.animeId?.title || 'an anime'}</Link>
+                <Link href={`/my-profile`} className="text-white font-semibold hover:text-red-400 transition-colors">{activity.userId?.username || 'A user'}</Link> commented on <Link href={`/anime-detail?id=${activity.animeId?._id}`} className="text-white font-semibold hover:text-red-400 transition-colors">{activity.animeId?.title || 'an anime'}</Link>
             </p>
             <div className="text-sm text-gray-200 p-3 bg-black/30 border-l-2 border-red-500 rounded-r-lg italic">
                 &quot;{activity.content}&quot;
@@ -114,13 +120,13 @@ const CommunityProfilePage = () => {
             setIsLoading(true);
             setError(null);
             try {
-                // This function fetches all REAL data using the shared apiRequest function.
+                // Fetch REAL data using the shared apiRequest function.
                 const [profileResult, activityResult, watchlistResult] = await Promise.all([
                     apiRequest(`/user/${storeUser.id}/milestone-progress`),
-                    apiRequest(`/user/activity`),
+                    apiRequest(`/community/activity`), // CORRECTED: Fetching global community activity
                     apiRequest('/user/watchlist')
                 ]);
-                
+
                 // Update the component's state with the real data from the API
                 setProfileData(profileResult);
                 setActivities(activityResult.activity || []);
@@ -161,7 +167,7 @@ const CommunityProfilePage = () => {
             </div>
         );
     }
-    
+
     // Error State
     if (error || !profileData) {
         return (
@@ -186,7 +192,7 @@ const CommunityProfilePage = () => {
         { icon: Heart, label: 'Favorites', value: favorites.length, color: 'red' },
         { icon: Bookmark, label: 'Watchlist', value: watchlist.length, color: 'purple' }
     ];
-    
+
     const userInitial = storeUser.username ? storeUser.username[0].toUpperCase() : 'U';
 
     return (
@@ -195,10 +201,9 @@ const CommunityProfilePage = () => {
             <div className="relative">
                 <div className="relative min-h-screen">
                     {/* Background Image and Overlays */}
-                    <div 
+                    <div
                         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
                         style={{
-                            // CORRECTED: Use profile image from the global store for consistency
                             backgroundImage: `url(${storeUser.profileImage || `https://placehold.co/1200x800/1a1a1a/E50914?text=No+Image`})`
                         }}
                     >
@@ -217,10 +222,9 @@ const CommunityProfilePage = () => {
                             <div className="flex justify-center items-center gap-16 mb-12">
                                 <div className="text-center">
                                     <div className="relative mb-6">
-                                        <Image 
-                                            // CORRECTED: Use profile image from the global store for consistency
-                                            src={storeUser.profileImage || `https://placehold.co/80x80/E50914/ffffff?text=${userInitial}`} 
-                                            alt={user.username || 'User profile picture'} 
+                                        <Image
+                                            src={storeUser.profileImage || `https://placehold.co/80x80/E50914/ffffff?text=${userInitial}`}
+                                            alt={user.username || 'User profile picture'}
                                             width={80}
                                             height={80}
                                             className="w-20 h-20 rounded-full border-3 border-red-600/50 object-cover mx-auto shadow-xl shadow-red-900/50"
@@ -251,8 +255,7 @@ const CommunityProfilePage = () => {
                                             icon={milestone.icon}
                                             requirement={milestone.requirement}
                                             isCompleted={earnedBadges.includes(milestone.name)}
-                                            isActive={nextMilestone?.name === milestone.name}
-                                            progress={progressToNext}
+                                            progress={nextMilestone?.name === milestone.name ? progressToNext : 0}
                                             index={index}
                                             totalMilestones={milestones.length}
                                         />
@@ -282,9 +285,9 @@ const CommunityProfilePage = () => {
                                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                                             {watchlistDetails.slice(0, 8).map(item => (
                                                 <Link href={`/anime-detail?id=${item.animeId?._id}`} key={item.animeId?._id} className="group">
-                                                    <Image 
-                                                        src={item.animeId?.image_url || 'https://placehold.co/200x300/1a1a1a/E50914?text=No+Image'} 
-                                                        alt={item.animeId?.title || 'Anime poster'} 
+                                                    <Image
+                                                        src={item.animeId?.image_url || 'https://placehold.co/200x300/1a1a1a/E50914?text=No+Image'}
+                                                        alt={item.animeId?.title || 'Anime poster'}
                                                         width={200}
                                                         height={300}
                                                         className="w-full aspect-[2/3] object-cover rounded-lg border-2 border-transparent group-hover:border-red-500 transition-all duration-300"
@@ -300,11 +303,11 @@ const CommunityProfilePage = () => {
                                     )}
                                 </div>
                             </div>
-                            
+
                             {/* Activities Section */}
                             <div className="lg:col-span-1">
                                 <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
-                                    <Activity className="text-red-400" /> 
+                                    <Activity className="text-red-400" />
                                     Latest Activities
                                 </h2>
                                 <div className="space-y-4">

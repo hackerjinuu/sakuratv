@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Play, Heart, MessageCircle, Server, Users, M
 import { getAuthToken, useProfileStore } from '@/lib/profileStore';
 
 class VideoPlayerApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
   static async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint}`;
