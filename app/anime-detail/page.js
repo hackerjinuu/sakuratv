@@ -14,7 +14,7 @@ import Login from "../login/page";
 // Centralized error handling and API service with better security practices.
 class AnimeDetailsApiService {
   // Fix: Use the correct API URL from profileStore.js
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
   static async request(endpoint) {
     const url = `${this.baseUrl}${endpoint}`;

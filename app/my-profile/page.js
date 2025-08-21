@@ -1,4 +1,3 @@
-// page.js
 "use client";
 import React, { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
@@ -15,10 +14,10 @@ import {
 // API Configuration
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
-// Enhanced Header Component with Search
+// --- Reusable Components ---
+
 const Header = ({ onSearch, searchTerm, setSearchTerm }) => {
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
-
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     if (onSearch) onSearch(searchTerm);
@@ -42,7 +41,6 @@ const Header = ({ onSearch, searchTerm, setSearchTerm }) => {
   );
 };
 
-// Loading Components
 const LoadingSpinner = ({ size = 'md' }) => {
   const sizeClasses = {
     sm: 'w-4 h-4',
@@ -58,7 +56,6 @@ const Skeleton = ({ className }) => (
   <div className={`animate-pulse rounded-md bg-gray-700/50 ${className}`} />
 );
 
-// Enhanced Stats Card Component
 const StatsCard = ({ icon: Icon, label, value, change, trend }) => (
   <div className="bg-[#18181B] border border-gray-700/30 rounded-xl p-6 hover:border-gray-600/50 transition-all duration-300">
     <div className="flex items-center justify-between mb-4">
@@ -79,7 +76,6 @@ const StatsCard = ({ icon: Icon, label, value, change, trend }) => (
   </div>
 );
 
-// Enhanced Anime Card Component
 const AnimeCard = ({ anime, onRemove, showRemove = false }) => {
   const router = useRouter();
   const [imageError, setImageError] = useState(false);
@@ -88,14 +84,13 @@ const AnimeCard = ({ anime, onRemove, showRemove = false }) => {
     <div className="group relative bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300 hover:shadow-xl hover:shadow-black/20 transform hover:-translate-y-1">
       <div className="aspect-[3/4] relative overflow-hidden">
         <Image
-          src={imageError ? 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image' : anime.image_url}
+          src={imageError ? 'https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg' : anime.image_url}
           alt={anime.title}
           layout="fill"
           className="object-cover transition-transform duration-500 group-hover:scale-110"
           onError={() => setImageError(true)}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-
         {showRemove && onRemove && (
           <button
             onClick={(e) => {
@@ -108,7 +103,6 @@ const AnimeCard = ({ anime, onRemove, showRemove = false }) => {
             <X className="w-4 h-4 text-white" />
           </button>
         )}
-
         {anime.status && (
           <div className="absolute top-3 left-3">
             <span className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -123,17 +117,14 @@ const AnimeCard = ({ anime, onRemove, showRemove = false }) => {
           </div>
         )}
       </div>
-
       <div className="p-4">
         <h3 className="font-bold text-white text-sm leading-tight mb-2 line-clamp-2 group-hover:text-[#E50914] transition-colors">
           {anime.title || anime.title_english || 'Unknown Title'}
         </h3>
-
         <div className="flex items-center justify-between mb-2">
           <span className="px-2 py-1 bg-gray-700/50 rounded text-xs text-gray-300">
             {anime.type || 'Unknown'} • {anime.episodes || '?'} eps
           </span>
-
           {anime.score && (
             <div className="flex items-center gap-1">
               <Star className="w-3 h-3 text-yellow-500" />
@@ -141,13 +132,11 @@ const AnimeCard = ({ anime, onRemove, showRemove = false }) => {
             </div>
           )}
         </div>
-
         <div className="flex items-center justify-between text-xs text-gray-500">
           {anime.aired_from_year && <span>{anime.aired_from_year}</span>}
           {anime.studio && <span className="truncate">{anime.studio}</span>}
         </div>
       </div>
-
       <div
         className="absolute inset-0 cursor-pointer"
         onClick={() => router.push(`/anime-detail?id=${anime._id}`)}
@@ -156,7 +145,6 @@ const AnimeCard = ({ anime, onRemove, showRemove = false }) => {
   );
 };
 
-// Activity Feed Component
 const ActivityFeed = ({ activities, loading }) => {
   if (loading) {
     return (
@@ -176,7 +164,7 @@ const ActivityFeed = ({ activities, loading }) => {
     );
   }
 
-  if (!activities.length) {
+  if (!activities?.length) {
     return (
       <div className="text-center py-16 bg-[#18181B] rounded-xl border border-gray-700/30">
         <Activity className="w-16 h-16 text-gray-600 mx-auto mb-4" />
@@ -227,95 +215,94 @@ const ActivityFeed = ({ activities, loading }) => {
   );
 };
 
-// ChangeProfileImageModal Component
 const ChangeProfileImageModal = ({ isOpen, onClose, onImageSelect, currentImage }) => {
-    const [images, setImages] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const [selectedImage, setSelectedImage] = useState(currentImage);
+  const [images, setImages] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [selectedImage, setSelectedImage] = useState(currentImage);
 
-    useEffect(() => {
-        const fetchImages = async () => {
-            try {
-                setLoading(true);
-                const token = useProfileStore.getState().token;
-                const response = await fetch(`${API_BASE_URL}/user/profile-images`, {
-                    headers: {
-                        'Authorization': `Bearer ${token}`
-                    }
-                });
-                if (!response.ok) {
-                    throw new Error('Failed to fetch profile images');
-                }
-                const data = await response.json();
-                setImages(data.images);
-            } catch (err) {
-                console.error('Error fetching images:', err);
-                setError('Failed to load images. Please try again.');
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        if (isOpen) {
-            fetchImages();
+  useEffect(() => {
+    const fetchImages = async () => {
+      try {
+        setLoading(true);
+        const token = useProfileStore.getState().token;
+        const response = await fetch(`${API_BASE_URL}/user/profile-images`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        if (!response.ok) {
+          throw new Error('Failed to fetch profile images');
         }
-    }, [isOpen]);
-
-    const handleSave = () => {
-        if (selectedImage) {
-            onImageSelect(selectedImage);
-            onClose();
-        }
+        const data = await response.json();
+        setImages(data.images);
+      } catch (err) {
+        console.error('Error fetching images:', err);
+        setError('Failed to load images. Please try again.');
+      } finally {
+        setLoading(false);
+      }
     };
+    if (isOpen) {
+      fetchImages();
+    }
+  }, [isOpen]);
 
-    if (!isOpen) return null;
+  const handleSave = () => {
+    if (selectedImage) {
+      onImageSelect(selectedImage);
+      onClose();
+    }
+  };
 
-    return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={onClose}>
-            <div className="bg-[#18181B] rounded-xl border border-gray-700/50 max-w-2xl w-full p-6 shadow-xl relative" onClick={e => e.stopPropagation()}>
-                <button onClick={onClose} className="absolute top-4 right-4 p-2 bg-gray-800/50 rounded-full hover:bg-gray-700/50 transition-colors">
-                    <X className="w-5 h-5 text-gray-400" />
-                </button>
-                <h3 className="text-xl font-bold text-white mb-6">Choose a new Profile Image</h3>
-                {loading ? (
-                    <div className="flex justify-center items-center h-48">
-                        <LoadingSpinner size="lg" />
-                    </div>
-                ) : error ? (
-                    <div className="text-center text-red-400 py-12">
-                        {error}
-                    </div>
-                ) : (
-                    <>
-                        <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-7 gap-4 max-h-80 overflow-y-auto custom-scrollbar">
-                            {images.map((img, index) => (
-                                <div
-                                    key={index}
-                                    className={`relative w-full aspect-square rounded-full overflow-hidden cursor-pointer transition-transform duration-200 hover:scale-105 ${selectedImage === img ? 'ring-4 ring-[#E50914]' : ''}`}
-                                    onClick={() => setSelectedImage(img)}
-                                >
-                                    <Image src={img} alt={`Profile avatar ${index + 1}`} layout="fill" objectFit="cover" />
-                                </div>
-                            ))}
-                        </div>
-                        <div className="mt-6 text-right">
-                            <button
-                                onClick={handleSave}
-                                className="px-6 py-2 bg-[#E50914] hover:bg-red-700 text-white font-semibold rounded-lg transition-colors disabled:opacity-50"
-                                disabled={!selectedImage || selectedImage === currentImage}
-                            >
-                                Save Changes
-                            </button>
-                        </div>
-                    </>
-                )}
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-[#18181B] rounded-xl border border-gray-700/50 max-w-2xl w-full p-6 shadow-xl relative" onClick={e => e.stopPropagation()}>
+        <button onClick={onClose} className="absolute top-4 right-4 p-2 bg-gray-800/50 rounded-full hover:bg-gray-700/50 transition-colors">
+          <X className="w-5 h-5 text-gray-400" />
+        </button>
+        <h3 className="text-xl font-bold text-white mb-6">Choose a new Profile Image</h3>
+        {loading ? (
+          <div className="flex justify-center items-center h-48">
+            <LoadingSpinner size="lg" />
+          </div>
+        ) : error ? (
+          <div className="text-center text-red-400 py-12">
+            {error}
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-7 gap-4 max-h-80 overflow-y-auto custom-scrollbar">
+              {images.map((img, index) => (
+                <div
+                  key={index}
+                  className={`relative w-full aspect-square rounded-full overflow-hidden cursor-pointer transition-transform duration-200 hover:scale-105 ${selectedImage === img ? 'ring-4 ring-[#E50914]' : ''}`}
+                  onClick={() => setSelectedImage(img)}
+                >
+                  <Image src={img} alt={`Profile avatar ${index + 1}`} layout="fill" objectFit="cover" />
+                </div>
+              ))}
             </div>
-        </div>
-    );
+            <div className="mt-6 text-right">
+              <button
+                onClick={handleSave}
+                className="px-6 py-2 bg-[#E50914] hover:bg-red-700 text-white font-semibold rounded-lg transition-colors disabled:opacity-50"
+                disabled={!selectedImage || selectedImage === currentImage}
+              >
+                Save Changes
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
 };
 
-// Helper Functions
+// --- Helper Functions ---
+
 const formatDate = (dateString) => {
   if (!dateString) return 'N/A';
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -341,11 +328,9 @@ const formatTimeAgo = (dateString) => {
 
 const getUserDisplayTag = (user) => {
   if (!user) return { text: 'MEMBER', color: 'bg-gray-600' };
-
   if (user.role === 'admin') {
     return { text: 'ADMIN', color: 'bg-red-600' };
   }
-
   if (user.badges && user.badges.length > 0) {
     const latestBadge = user.badges[user.badges.length - 1];
     const badgeColors = {
@@ -359,23 +344,41 @@ const getUserDisplayTag = (user) => {
       color: badgeColors[latestBadge] || 'bg-gray-600'
     };
   }
-
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
   if (user.createdAt && new Date(user.createdAt) > thirtyDaysAgo) {
     return { text: 'NEW MEMBER', color: 'bg-green-600' };
   }
-
   return { text: 'MEMBER', color: 'bg-gray-600' };
 };
 
-// Main UserProfile Component
+const getBadgeColor = (badgeName) => {
+  const colors = {
+    'New': 'bg-green-500',
+    'Angelfish': 'bg-blue-500',
+    'Crab': 'bg-orange-500',
+    'Starfish': 'bg-yellow-500',
+    'Dolphin': 'bg-teal-500',
+    'Whale': 'bg-purple-500'
+  };
+  return colors[badgeName] || 'bg-gray-500';
+};
+
+// --- Main UserProfile Component ---
+
 const UserProfile = () => {
   const { isLoggedIn, user, watchlist, favorites, fetchUserData, toggleFavorites, toggleWatchlist } = useProfileStore();
   const [activeTab, setActiveTab] = useState('overview');
+  
+  // State for data that can be loaded asynchronously
   const [recentActivities, setRecentActivities] = useState([]);
   const [rewardHistory, setRewardHistory] = useState([]);
-  const [loading, setLoading] = useState(true);
+
+  // Loading states for individual sections
+  const [isProfileLoading, setIsProfileLoading] = useState(true);
+  const [isActivityLoading, setIsActivityLoading] = useState(true);
+  const [isRewardsLoading, setIsRewardsLoading] = useState(true);
+
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState('grid');
@@ -404,7 +407,6 @@ const UserProfile = () => {
               body: JSON.stringify({ profileImage: newImage })
           });
           if (response.success) {
-              // Update the user state in the store
               useProfileStore.getState().setUser(response.user);
           }
       } catch (err) {
@@ -412,37 +414,64 @@ const UserProfile = () => {
       }
   }, [apiRequest]);
 
-  // Fetch user data
+  // EFFECT 1: Fetch core user data first. This will set the main loading state.
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchCoreData = async () => {
       if (!isLoggedIn) {
-        setLoading(false);
+        setIsProfileLoading(false);
         return;
       }
-
       try {
-        setLoading(true);
+        setIsProfileLoading(true);
         setError(null);
-
-        await fetchUserData();
-
-        const [activityResponse, rewardResponse] = await Promise.all([
-          apiRequest('/user/activity'),
-          apiRequest('/user/reward-history')
-        ]);
-
-        setRecentActivities(activityResponse.activity || []);
-        setRewardHistory(rewardResponse.rewardHistory || []);
+        await fetchUserData(); // This fetches the main user profile, favorites, watchlist
       } catch (err) {
-        console.error('Error fetching user data:', err);
+        console.error('Error fetching core user data:', err);
         setError('Failed to fetch user data. Please try again.');
       } finally {
-        setLoading(false);
+        setIsProfileLoading(false);
       }
     };
+    fetchCoreData();
+  }, [isLoggedIn, fetchUserData]);
 
-    fetchData();
-  }, [isLoggedIn, fetchUserData, apiRequest]);
+  // EFFECT 2: Fetch recent activity data after the core user profile is available
+  useEffect(() => {
+    const fetchActivity = async () => {
+      if (!user) return; // Wait for the user object to be populated
+      try {
+        setIsActivityLoading(true);
+        const activityResponse = await apiRequest('/user/activity');
+        setRecentActivities(activityResponse.activity || []);
+      } catch (err) {
+        console.error('Error fetching activity:', err);
+        // We can handle this gracefully without showing a full page error
+        setRecentActivities([]);
+      } finally {
+        setIsActivityLoading(false);
+      }
+    };
+    fetchActivity();
+  }, [user, apiRequest]); // Trigger this effect when `user` changes
+
+  // EFFECT 3: Fetch reward history after the core user profile is available
+  useEffect(() => {
+    const fetchRewards = async () => {
+      if (!user) return; // Wait for the user object to be populated
+      try {
+        setIsRewardsLoading(true);
+        const rewardResponse = await apiRequest('/user/reward-history');
+        setRewardHistory(rewardResponse.rewardHistory || []);
+      } catch (err) {
+        console.error('Error fetching rewards:', err);
+        setRewardHistory([]);
+      } finally {
+        setIsRewardsLoading(false);
+      }
+    };
+    fetchRewards();
+  }, [user, apiRequest]); // Trigger this effect when `user` changes
+
 
   // Filter favorites and watchlist based on search
   useEffect(() => {
@@ -453,7 +482,6 @@ const UserProfile = () => {
         anime.title_english?.toLowerCase().includes(searchTerm.toLowerCase())
       );
     };
-
     setFilteredFavorites(filterAnime(favorites || []));
     setFilteredWatchlist(filterAnime(watchlist || []));
   }, [favorites, watchlist, searchTerm]);
@@ -486,8 +514,8 @@ const UserProfile = () => {
     );
   }
 
-  // Loading state
-  if (loading || !user) {
+  // Initial loading state (only for core profile data)
+  if (isProfileLoading || !user) {
     return (
       <div className="min-h-screen bg-[#0B0B0B] flex items-center justify-center">
         <div className="flex items-center gap-3">
@@ -554,7 +582,6 @@ const UserProfile = () => {
                 <Camera className="w-5 h-5" />
               </button>
             </div>
-
             {/* User Info */}
             <div className="flex-1 text-center lg:text-left">
               <div className="flex flex-col lg:flex-row items-center gap-4 mb-4">
@@ -568,7 +595,6 @@ const UserProfile = () => {
                   </button>
                 </div>
               </div>
-
               <div className="flex flex-wrap justify-center lg:justify-start items-center gap-6 text-gray-400 mb-6">
                 <div className="flex items-center gap-2">
                   <Calendar className="w-5 h-5" />
@@ -583,7 +609,6 @@ const UserProfile = () => {
                   <span>{user.xp || 0} XP</span>
                 </div>
               </div>
-
               {/* XP Progress Bar */}
               <div className="mb-6">
                 <div className="flex justify-between items-center mb-2">
@@ -597,7 +622,6 @@ const UserProfile = () => {
                   />
                 </div>
               </div>
-
               {/* Enhanced Stats Grid */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatsCard
@@ -627,7 +651,6 @@ const UserProfile = () => {
           </div>
         </div>
       </div>
-
       {/* Navigation Tabs */}
       <div className="border-b border-gray-800 sticky top-16 bg-[#0B0B0B]/95 backdrop-blur-sm z-40">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -655,7 +678,6 @@ const UserProfile = () => {
           </nav>
         </div>
       </div>
-
       {/* Tab Content */}
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Overview Tab */}
@@ -674,10 +696,9 @@ const UserProfile = () => {
                     View All
                   </Link>
                 </div>
-                <ActivityFeed activities={recentActivities.slice(0, 5)} loading={loading} />
+                <ActivityFeed activities={recentActivities.slice(0, 5)} loading={isActivityLoading} />
               </div>
             </div>
-
             {/* Sidebar */}
             <div className="space-y-6">
               {/* Quick Stats */}
@@ -702,7 +723,6 @@ const UserProfile = () => {
                   </div>
                 </div>
               </div>
-
               {/* Badges */}
               <div className="bg-[#18181B] rounded-xl border border-gray-700/30 p-6">
                 <h3 className="text-lg font-semibold text-white mb-4">Badges</h3>
@@ -718,11 +738,16 @@ const UserProfile = () => {
                   <p className="text-gray-400 text-sm">No badges earned yet. Keep engaging to unlock achievements!</p>
                 )}
               </div>
-
               {/* Recent Rewards */}
               <div className="bg-[#18181B] rounded-xl border border-gray-700/30 p-6">
                 <h3 className="text-lg font-semibold text-white mb-4">Recent Rewards</h3>
-                {rewardHistory && rewardHistory.length > 0 ? (
+                {isRewardsLoading ? (
+                  <div className="space-y-3">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-5/6" />
+                    <Skeleton className="h-4 w-3/4" />
+                  </div>
+                ) : rewardHistory && rewardHistory.length > 0 ? (
                   <div className="space-y-3">
                     {rewardHistory.slice(0, 5).map((reward, index) => (
                       <div key={index} className="flex justify-between items-center py-2 border-b border-gray-700/30 last:border-b-0">
@@ -738,7 +763,6 @@ const UserProfile = () => {
             </div>
           </div>
         )}
-
         {/* Collection Tab */}
         {activeTab === 'collection' && (
           <div className="space-y-8">
@@ -752,7 +776,6 @@ const UserProfile = () => {
                   </span>
                 )}
               </div>
-
               <div className="flex items-center gap-4">
                 {/* View Toggle */}
                 <div className="flex items-center bg-gray-800/50 rounded-lg p-1 border border-gray-600">
@@ -777,7 +800,6 @@ const UserProfile = () => {
                 </div>
               </div>
             </div>
-
             {/* Collection Sections */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
               {/* Favorites Section */}
@@ -791,7 +813,6 @@ const UserProfile = () => {
                     Find More
                   </Link>
                 </div>
-
                 {filteredFavorites.length > 0 ? (
                   <div className={`grid gap-4 ${
                     viewMode === 'grid'
@@ -822,7 +843,6 @@ const UserProfile = () => {
                   </div>
                 )}
               </div>
-
               {/* Watchlist Section */}
               <div>
                 <div className="flex items-center justify-between mb-6">
@@ -834,7 +854,6 @@ const UserProfile = () => {
                     Find More
                   </Link>
                 </div>
-
                 {filteredWatchlist.length > 0 ? (
                   <div className={`grid gap-4 ${
                     viewMode === 'grid'
@@ -868,7 +887,6 @@ const UserProfile = () => {
             </div>
           </div>
         )}
-
         {/* Activity Tab */}
         {activeTab === 'activity' && (
           <div>
@@ -882,10 +900,9 @@ const UserProfile = () => {
                 {recentActivities.length} activities
               </div>
             </div>
-            <ActivityFeed activities={recentActivities} loading={loading} />
+            <ActivityFeed activities={recentActivities} loading={isActivityLoading} />
           </div>
         )}
-
         {/* Achievements Tab */}
         {activeTab === 'achievements' && (
           <div className="space-y-8">
@@ -895,7 +912,6 @@ const UserProfile = () => {
                 Achievements & Milestones
               </h2>
             </div>
-
             {/* Progress Overview */}
             <div className="bg-[#18181B] rounded-xl border border-gray-700/30 p-8">
               <h3 className="text-xl font-semibold text-white mb-6">Current Progress</h3>
@@ -914,7 +930,6 @@ const UserProfile = () => {
                 </div>
               </div>
             </div>
-
             {/* Achievement Milestones */}
             <div>
               <h3 className="text-xl font-semibold text-white mb-6">Achievement Milestones</h3>
@@ -929,7 +944,6 @@ const UserProfile = () => {
                 ].map((milestone) => {
                   const isEarned = user.badges?.includes(milestone.name);
                   const progress = milestone.threshold > 0 ? Math.min(100, ((user.xp || 0) / milestone.threshold) * 100) : 100;
-
                   return (
                     <div
                       key={milestone.name}
@@ -942,7 +956,6 @@ const UserProfile = () => {
                       <div className="text-4xl mb-3">{milestone.icon}</div>
                       <h4 className="font-bold text-lg text-white mb-2">{milestone.name}</h4>
                       <p className="text-sm text-gray-400 mb-4">{milestone.requirement}</p>
-
                       {isEarned ? (
                         <div className="bg-green-600 text-white px-4 py-2 rounded-full text-sm font-semibold">
                           Earned ✓
@@ -967,7 +980,6 @@ const UserProfile = () => {
             </div>
           </div>
         )}
-
         {/* Settings Tab */}
         {activeTab === 'settings' && (
           <div className="max-w-2xl space-y-8">
@@ -975,7 +987,6 @@ const UserProfile = () => {
               <Settings className="w-6 h-6 text-[#E50914]" />
               Profile Settings
             </h2>
-
             <div className="bg-[#18181B] rounded-xl border border-gray-700/30 p-8">
               <h3 className="text-lg font-semibold text-white mb-6">Account Information</h3>
               <div className="space-y-6">
@@ -1007,7 +1018,6 @@ const UserProfile = () => {
                   />
                 </div>
               </div>
-
               <div className="mt-8 pt-6 border-t border-gray-700/50">
                 <h4 className="text-lg font-semibold text-white mb-4">Preferences</h4>
                 <div className="space-y-4">
@@ -1029,7 +1039,6 @@ const UserProfile = () => {
           </div>
         )}
       </div>
-
       <ChangeProfileImageModal
         isOpen={isImageModalOpen}
         onClose={() => setIsImageModalOpen(false)}
@@ -1038,19 +1047,6 @@ const UserProfile = () => {
       />
     </div>
   );
-};
-
-// Helper function for badge colors
-const getBadgeColor = (badgeName) => {
-  const colors = {
-    'New': 'bg-green-500',
-    'Angelfish': 'bg-blue-500',
-    'Crab': 'bg-orange-500',
-    'Starfish': 'bg-yellow-500',
-    'Dolphin': 'bg-teal-500',
-    'Whale': 'bg-purple-500'
-  };
-  return colors[badgeName] || 'bg-gray-500';
 };
 
 export default UserProfile;

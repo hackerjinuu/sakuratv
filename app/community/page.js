@@ -204,7 +204,7 @@ const CommunityProfilePage = () => {
                     <div
                         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
                         style={{
-                            backgroundImage: `url(${storeUser.profileImage || `https://placehold.co/1200x800/1a1a1a/E50914?text=No+Image`})`
+                            backgroundImage: `url(${storeUser.profileImage || `https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg`})`
                         }}
                     >
                         <div className="absolute inset-0 bg-black/85"></div>
@@ -223,7 +223,7 @@ const CommunityProfilePage = () => {
                                 <div className="text-center">
                                     <div className="relative mb-6">
                                         <Image
-                                            src={storeUser.profileImage || `https://placehold.co/80x80/E50914/ffffff?text=${userInitial}`}
+                                            src={storeUser.profileImage || `https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg`}
                                             alt={user.username || 'User profile picture'}
                                             width={80}
                                             height={80}
@@ -286,7 +286,7 @@ const CommunityProfilePage = () => {
                                             {watchlistDetails.slice(0, 8).map(item => (
                                                 <Link href={`/anime-detail?id=${item.animeId?._id}`} key={item.animeId?._id} className="group">
                                                     <Image
-                                                        src={item.animeId?.image_url || 'https://placehold.co/200x300/1a1a1a/E50914?text=No+Image'}
+                                                        src={item.animeId?.image_url || 'https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg'}
                                                         alt={item.animeId?.title || 'Anime poster'}
                                                         width={200}
                                                         height={300}

@@ -406,7 +406,7 @@ export default function UserProfilePanel() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative h-10 w-10 rounded-full hover:ring-2 hover:ring-[#E50914]/20 transition-all duration-200">
           <Avatar className="h-10 w-10">
-            <AvatarImage src={user?.profileImage || 'https://github.com/shadcn.png'} alt="User Profile" />
+            <AvatarImage src={user?.profileImage || 'https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg'} alt="User Profile" />
             <AvatarFallback className="bg-[#E50914] text-white font-semibold">
               {user?.username?.substring(0, 2).toUpperCase() || 'U'}
             </AvatarFallback>
@@ -417,7 +417,7 @@ export default function UserProfilePanel() {
         <DropdownMenuLabel className="font-normal">
           <div className="flex items-center space-x-3 p-2">
             <Avatar className="h-10 w-10">
-               <AvatarImage src={user?.profileImage || 'https://github.com/shadcn.png'} alt="User Profile" />
+               <AvatarImage src={user?.profileImage || 'https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg'} alt="User Profile" />
                <AvatarFallback className="bg-[#E50914] text-white font-semibold">
                  {user?.username?.substring(0, 2).toUpperCase() || 'U'}
                </AvatarFallback>
