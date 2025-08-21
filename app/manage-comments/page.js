@@ -6,7 +6,7 @@ import { useProfileStore, getAuthToken } from '@/lib/profileStore';
 
 // API Service for comment management
 class CommentService {
-    static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+    static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
     static async request(endpoint, options = {}) {
         const url = `${this.baseUrl}${endpoint}`;

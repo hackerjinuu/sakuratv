@@ -431,7 +431,6 @@ export default function UserProfilePanel() {
                   </span>
                 )}
               </div>
-              <p className="text-xs leading-none text-gray-400">{user?.email || 'no-email@example.com'}</p>
             </div>
           </div>
         </DropdownMenuLabel>
