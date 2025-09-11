@@ -25,7 +25,7 @@ const Header = () => {
           {/* Main navigation links */}
           <nav className="hidden md:flex items-center gap-6">
             <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
-            <Link href="/anime-list" className="text-gray-300 hover:text-white transition-colors">Browse</Link>
+            <Link href="/Search" className="text-gray-300 hover:text-white transition-colors">Browse</Link>
             <Link href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</Link>
           </nav>
         </div>
@@ -36,7 +36,7 @@ const Header = () => {
           <Link href="/community" className="text-[#E50914] font-medium">
             Community
           </Link>
-          <Link href="/anime-list" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
+          <Link href="/Search" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
             <Search className="w-5 h-5" />
           </Link>
           <Login />

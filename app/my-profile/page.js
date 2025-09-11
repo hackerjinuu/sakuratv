@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 
 // API Configuration
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
 
 // --- Reusable Components ---
 
@@ -23,6 +23,8 @@ const Header = ({ onSearch, searchTerm, setSearchTerm }) => {
     if (onSearch) onSearch(searchTerm);
   };
 
+  
+
   return (
     <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
@@ -32,7 +34,7 @@ const Header = ({ onSearch, searchTerm, setSearchTerm }) => {
           </Link>
           <nav className="hidden md:flex items-center gap-6">
             <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
-            <Link href="/anime-list" className="text-gray-300 hover:text-white transition-colors">Browse</Link>
+            <Link href="/Search" className="text-gray-300 hover:text-white transition-colors">Browse</Link>
             <Link href="/my-profile" className="text-[#E50914] font-medium">Profile</Link>
           </nav>
         </div>
@@ -82,6 +84,7 @@ const AnimeCard = ({ anime, onRemove, showRemove = false }) => {
 
   return (
     <div className="group relative bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300 hover:shadow-xl hover:shadow-black/20 transform hover:-translate-y-1">
+      {/* Content */}
       <div className="aspect-[3/4] relative overflow-hidden">
         <Image
           src={imageError ? 'https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg' : anime.image_url}
@@ -91,18 +94,7 @@ const AnimeCard = ({ anime, onRemove, showRemove = false }) => {
           onError={() => setImageError(true)}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-        {showRemove && onRemove && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemove(anime._id);
-            }}
-            className="absolute top-3 right-3 p-2 bg-red-600/80 backdrop-blur-sm rounded-full hover:bg-red-700/90 transition-colors opacity-0 group-hover:opacity-100"
-            title="Remove from list"
-          >
-            <X className="w-4 h-4 text-white" />
-          </button>
-        )}
+        {/* The remove button is no longer here */}
         {anime.status && (
           <div className="absolute top-3 left-3">
             <span className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -137,10 +129,26 @@ const AnimeCard = ({ anime, onRemove, showRemove = false }) => {
           {anime.studio && <span className="truncate">{anime.studio}</span>}
         </div>
       </div>
+
+      {/* This overlay provides the navigation click. It sits on top of the content. */}
       <div
         className="absolute inset-0 cursor-pointer"
         onClick={() => router.push(`/anime-detail?id=${anime._id}`)}
       />
+
+      {/* The remove button is now a sibling to the overlay. Because it comes after it in the DOM and has a z-index, it will be stacked on top. */}
+      {showRemove && onRemove && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove(anime._id);
+          }}
+          className="absolute top-3 right-3 p-2 bg-red-600/80 backdrop-blur-sm rounded-full hover:bg-red-700/90 transition-colors opacity-0 group-hover:opacity-100 z-10"
+          title="Remove from list"
+        >
+          <X className="w-4 h-4 text-white" />
+        </button>
+      )}
     </div>
   );
 };
@@ -414,6 +422,8 @@ const UserProfile = () => {
       }
   }, [apiRequest]);
 
+  
+
   // EFFECT 1: Fetch core user data first. This will set the main loading state.
   useEffect(() => {
     const fetchCoreData = async () => {
@@ -476,14 +486,21 @@ const UserProfile = () => {
   // Filter favorites and watchlist based on search
   useEffect(() => {
     const filterAnime = (list) => {
-      if (!searchTerm) return list;
-      return list.filter(anime =>
+      // FIX: First, filter out any null or undefined items from the list to prevent crashes.
+      const validList = (list || []).filter(Boolean);
+      
+      if (!searchTerm) {
+        return validList;
+      }
+      
+      return validList.filter(anime =>
         anime.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         anime.title_english?.toLowerCase().includes(searchTerm.toLowerCase())
       );
     };
-    setFilteredFavorites(filterAnime(favorites || []));
-    setFilteredWatchlist(filterAnime(watchlist || []));
+    
+    setFilteredFavorites(filterAnime(favorites));
+    setFilteredWatchlist(filterAnime(watchlist));
   }, [favorites, watchlist, searchTerm]);
 
   const handleSearch = (term) => {
@@ -809,7 +826,7 @@ const UserProfile = () => {
                     <Heart className="w-5 h-5 text-[#E50914]" />
                     Favorites ({filteredFavorites.length})
                   </h3>
-                  <Link href="/anime-list" className="text-[#E50914] hover:text-red-400 text-sm font-medium">
+                  <Link href="/Search" className="text-[#E50914] hover:text-red-400 text-sm font-medium">
                     Find More
                   </Link>
                 </div>
@@ -834,7 +851,7 @@ const UserProfile = () => {
                     <h3 className="text-xl font-semibold text-white mb-2">No Favorites Yet</h3>
                     <p className="text-gray-400 mb-4">Start adding anime to your favorites to see them here.</p>
                     <Link
-                      href="/anime-list"
+                      href="/Search"
                       className="inline-flex items-center gap-2 px-6 py-3 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
                     >
                       <Search className="w-4 h-4" />
@@ -850,7 +867,7 @@ const UserProfile = () => {
                     <Bookmark className="w-5 h-5 text-[#E50914]" />
                     Watchlist ({filteredWatchlist.length})
                   </h3>
-                  <Link href="/anime-list" className="text-[#E50914] hover:text-red-400 text-sm font-medium">
+                  <Link href="/Search" className="text-[#E50914] hover:text-red-400 text-sm font-medium">
                     Find More
                   </Link>
                 </div>
@@ -875,7 +892,7 @@ const UserProfile = () => {
                     <h3 className="text-xl font-semibold text-white mb-2">No Watchlist Items</h3>
                     <p className="text-gray-400 mb-4">Add anime to your watchlist to keep track of what you want to watch.</p>
                     <Link
-                      href="/anime-list"
+                      href="/Search"
                       className="inline-flex items-center gap-2 px-6 py-3 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
                     >
                       <Search className="w-4 h-4" />
@@ -1048,5 +1065,5 @@ const UserProfile = () => {
     </div>
   );
 };
-
+ 
 export default UserProfile;

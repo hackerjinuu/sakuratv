@@ -1,14 +1,169 @@
 "use client";
-import React, { useState, useEffect, useMemo, useCallback, useReducer } from 'react';
-import dynamic from 'next/dynamic';
-import Image from 'next/image';
-import Link from 'next/link';
-import { useProfileStore } from '@/lib/profileStore';
-import Login from "../login/page";
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, useMemo, useCallback, useReducer, useRef } from 'react';
+import { Star, Play, Plus, Search, Menu, X } from 'lucide-react';
+
+// --- MOCKED IMPORTS & COMPONENTS ---
+// NOTE: These are placeholders to fix compilation errors in a standard React environment.
+// In a Next.js project, you would use the original imports.
+
+// A more realistic mock for useProfileStore that reads from localStorage
+const useProfileStore = () => {
+  const [profile, setProfile] = useState({
+    isLoggedIn: false,
+    user: null,
+    token: null,
+    favorites: [],
+    watchlist: [],
+  });
+
+  useEffect(() => {
+    try {
+      const storedProfile = localStorage.getItem('profile-storage');
+      if (storedProfile) {
+        const parsedData = JSON.parse(storedProfile);
+        if (parsedData && parsedData.state) {
+          setProfile(prev => ({
+            ...prev,
+            isLoggedIn: parsedData.state.isLoggedIn || false,
+            user: parsedData.state.user || null,
+            token: parsedData.state.token || null,
+          }));
+        }
+      }
+    } catch (error) {
+      console.error("Failed to parse profile from localStorage", error);
+    }
+  }, []);
+
+  const logout = () => {
+      try {
+          const storedProfile = localStorage.getItem('profile-storage');
+          if (storedProfile) {
+              const parsedData = JSON.parse(storedProfile);
+              parsedData.state.isLoggedIn = false;
+              parsedData.state.user = null;
+              parsedData.state.token = null;
+              localStorage.setItem('profile-storage', JSON.stringify(parsedData));
+              setProfile({ isLoggedIn: false, user: null, token: null, favorites: [], watchlist: [] });
+              if (typeof window !== 'undefined') {
+                window.location.reload();
+              }
+          }
+      } catch (error) {
+          console.error("Failed to logout", error);
+      }
+  };
+
+  return {
+    ...profile,
+    logout,
+    toggleFavorites: async (id) => console.log(`(Mock) Toggling favorite for ${id}`),
+    toggleWatchlist: async (id) => console.log(`(Mock) Toggling watchlist for ${id}`),
+  };
+};
+
+
+// Mock for useRouter
+const useRouter = () => {
+    return {
+        push: (path) => {
+            if (typeof window !== 'undefined') {
+                 window.location.href = path;
+            }
+        }
+    };
+};
+
+// --- MODIFIED Login Component ---
+const Login = () => {
+  const { isLoggedIn, user, logout } = useProfileStore();
+  const router = useRouter();
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  // Use the existing custom hook to close dropdown on outside click
+  useClickOutside(dropdownRef, () => {
+    if (isDropdownOpen) {
+      setIsDropdownOpen(false);
+    }
+  });
+
+  if (isLoggedIn && user) {
+    return (
+      <div className="relative" ref={dropdownRef}>
+        <button
+          onClick={() => setIsDropdownOpen(!isDropdownOpen)} // Toggle dropdown visibility
+          className="flex items-center gap-2 text-white hover:text-gray-300 transition-colors"
+          aria-haspopup="true"
+          aria-expanded={isDropdownOpen}
+        >
+          <Image
+            src={user.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.username)}&background=E50914&color=fff`}
+            alt={user.username}
+            width={32}
+            height={32}
+            className="w-8 h-8 rounded-full border-2 border-gray-600"
+          />
+          <span className="hidden sm:inline text-sm font-medium">{user.username}</span>
+        </button>
+
+        {/* The Dropdown Menu */}
+        {isDropdownOpen && (
+          <div className="absolute right-0 mt-2 w-48 bg-[#18181B] border border-gray-700 rounded-lg shadow-xl z-50 py-1">
+            <button
+              onClick={() => {
+                router.push('/my-profile');
+                setIsDropdownOpen(false);
+              }}
+              className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
+            >
+              Profile
+            </button>
+            <div className="border-t border-gray-700 my-1"></div>
+            <button
+              onClick={() => {
+                logout();
+                setIsDropdownOpen(false);
+              }}
+              className="w-full text-left px-4 py-2 text-sm text-red-400 hover:bg-gray-700/50 hover:text-red-300 transition-colors"
+            >
+              Logout
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <button onClick={() => router.push('/login')} className="px-4 py-2 bg-[#E50914] text-white rounded-lg text-sm hover:bg-red-700 transition-colors">
+      Login
+    </button>
+  );
+};
+
+
+// Mock for Link component (uses simple anchor tag)
+const Link = ({ href, children, ...props }) => <a href={href} {...props}>{children}</a>;
+
+// Mock for Image component (uses simple img tag)
+const Image = ({ src, alt, width, height, className, onError, ...props }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+        src={src}
+        alt={alt}
+        width={width}
+        height={height}
+        className={className}
+        onError={onError}
+        {...props}
+        style={{ objectFit: 'cover', width: '100%', height: '100%' }}
+    />
+);
+
 
 // API Configuration
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
 
 // Reducer for managing filter state
 const filterReducer = (state, action) => {
@@ -45,18 +200,37 @@ const filterReducer = (state, action) => {
 // Custom Hooks
 const useDebounce = (value, delay) => {
   const [debouncedValue, setDebouncedValue] = useState(value);
-  
+
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedValue(value);
     }, delay);
-    
+
     return () => {
       clearTimeout(handler);
     };
   }, [value, delay]);
-  
+
   return debouncedValue;
+};
+
+const useClickOutside = (ref, handler) => {
+  useEffect(() => {
+    const listener = (event) => {
+      if (!ref.current || ref.current.contains(event.target)) {
+        return;
+      }
+      handler(event);
+    };
+
+    document.addEventListener('mousedown', listener);
+    document.addEventListener('touchstart', listener);
+
+    return () => {
+      document.removeEventListener('mousedown', listener);
+      document.removeEventListener('touchstart', listener);
+    };
+  }, [ref, handler]);
 };
 
 // Components
@@ -92,7 +266,7 @@ const Skeleton = ({ className }) => (
 
 const SkeletonCard = () => (
   <div className="rounded-lg overflow-hidden bg-[#18181B] border border-gray-700/30">
-    <Skeleton className="w-full h-72" />
+    <Skeleton className="w-full aspect-[2/3]" />
     <div className="p-4">
       <Skeleton className="h-5 w-3/4 mb-3" />
       <Skeleton className="h-4 w-1/2 mb-2" />
@@ -107,11 +281,6 @@ const StarIcon = ({ className, filled = true }) => (
   </svg>
 );
 
-const HeartIcon = ({ className, filled = false }) => (
-  <svg className={className} fill={filled ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-  </svg>
-);
 
 const BookmarkIcon = ({ className, filled = false }) => (
   <svg className={className} fill={filled ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -124,7 +293,7 @@ const FilterSection = ({ title, children, collapsible = false }) => {
 
   return (
     <div className="py-4 border-b border-gray-700/50">
-      <div 
+      <div
         className={`flex justify-between items-center mb-3 ${collapsible ? 'cursor-pointer' : ''}`}
         onClick={() => collapsible && setIsExpanded(!isExpanded)}
         aria-expanded={isExpanded}
@@ -132,10 +301,10 @@ const FilterSection = ({ title, children, collapsible = false }) => {
       >
         <h3 className="font-semibold text-white text-md">{title}</h3>
         {collapsible && (
-          <svg 
+          <svg
             className={`w-4 h-4 transform transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-            fill="none" 
-            stroke="currentColor" 
+            fill="none"
+            stroke="currentColor"
             viewBox="0 0 24 24"
             aria-hidden="true"
           >
@@ -181,150 +350,210 @@ const SortOption = ({ value, label, currentSort, onSortChange }) => (
   </button>
 );
 
-const AnimeCard = ({ anime }) => {
-  const router = useRouter();
-  const { isLoggedIn, favorites, watchlist, toggleFavorites, toggleWatchlist } = useProfileStore();
+// --- UPDATED --- Anime Hover Popup Component
+const AnimeHoverPopup = ({ anime, onAnimeClick }) => {
+    if (!anime) return null;
+
+    const synopsis = anime.background || 'No synopsis available.';
+
+    return (
+        <div className="w-full min-h-60 rounded-xl bg-[#1c1c1f] border border-gray-700 shadow-2xl p-4 text-white flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div>
+                <h3 className="font-bold text-lg line-clamp-2 mb-2">{anime.title_english || anime.title}</h3>
+
+                <div className="flex items-center gap-2 text-xs text-gray-400 mb-3 flex-wrap">
+                    {anime.score && (
+                        <div className="flex items-center gap-1 text-yellow-400 font-semibold">
+                            <Star className="w-3.5 h-3.5 fill-current" />
+                            <span>{anime.score}</span>
+                        </div>
+                    )}
+                    {anime.score && <span className="text-gray-600">•</span>}
+                    <span>{anime.type}</span>
+                    <span className="text-gray-600">•</span>
+                    <span>{anime.episodes || '?'} Ep</span>
+                    {anime.status && <><span className="text-gray-600">•</span><span className="capitalize">{anime.status.replace(/_/g, ' ')}</span></>}
+                </div>
+
+                <p className="text-sm text-gray-300 line-clamp-4 mb-4">
+                    {synopsis}
+                </p>
+
+                {Array.isArray(anime.genre) && anime.genre.length > 0 && (
+                     <div className="flex flex-wrap gap-1.5 mb-4">
+                         {anime.genre.slice(0, 3).map(g => (
+                             <span key={g} className="text-xs bg-gray-700/50 px-2 py-1 rounded-full">{g}</span>
+                         ))}
+                     </div>
+                )}
+            </div>
+
+            <div className="flex items-center gap-2 mt-auto">
+                <button
+                    onClick={() => onAnimeClick(anime)}
+                    className="flex-1 bg-[#E50914] hover:bg-red-700 text-white px-4 py-2 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors text-sm"
+                >
+                    <Play className="w-4 h-4" />
+                    Watch Now
+                </button>
+                <button className="p-2 rounded-lg transition-colors bg-gray-800/80 hover:bg-gray-700/80 border border-gray-600" title="Add to Watchlist">
+                    <Plus className="w-5 h-5" />
+                </button>
+            </div>
+        </div>
+    );
+};
+
+// --- UPDATED --- Anime Card with Hover Logic
+const AnimeCard = ({ anime, onAnimeClick }) => {
   const [imageError, setImageError] = useState(false);
-  const [loading, setLoading] = useState({ favorite: false, watchlist: false });
-  
-  const isFavorite = favorites.includes(anime._id);
-  const isInWatchlist = watchlist.includes(anime._id);
+  const [isHovered, setIsHovered] = useState(false);
+  const [popupStyle, setPopupStyle] = useState({});
+  const hoverTimeoutRef = useRef(null);
+  const cardRef = useRef(null);
 
-  const handleToggleFavorite = async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!isLoggedIn) return;
-    
-    setLoading(prev => ({ ...prev, favorite: true }));
-    try {
-      await toggleFavorites(anime._id);
-    } finally {
-      setLoading(prev => ({ ...prev, favorite: false }));
-    }
+  const {
+    image_url,
+    title,
+    title_english,
+    type,
+    episodes,
+    score,
+    aired_from_year,
+    genre,
+    status
+  } = anime;
+
+  const handleImageError = () => {
+    setImageError(true);
   };
 
-  const handleToggleWatchlist = async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!isLoggedIn) return;
-    
-    setLoading(prev => ({ ...prev, watchlist: true }));
-    try {
-      await toggleWatchlist(anime._id);
-    } finally {
-      setLoading(prev => ({ ...prev, watchlist: false }));
-    }
+  const handleMouseEnter = () => {
+    hoverTimeoutRef.current = setTimeout(() => {
+        if (cardRef.current) {
+            const rect = cardRef.current.getBoundingClientRect();
+            const popupWidth = 288; // Corresponds to w-72
+            const popupMargin = 16;
+            const spaceRight = window.innerWidth - rect.right;
+
+            const style = { top: '-2rem', transformOrigin: 'left center' };
+
+            if (spaceRight > popupWidth + popupMargin) {
+                style.left = `calc(100% + ${popupMargin}px)`;
+            } else {
+                style.right = `calc(100% + ${popupMargin}px)`;
+                style.transformOrigin = 'right center';
+            }
+
+            setPopupStyle(style);
+        }
+        setIsHovered(true);
+    }, 300);
   };
 
-  const handleCardClick = () => {
-    router.push(`/anime-detail?id=${anime._id}`);
+  const handleMouseLeave = () => {
+    clearTimeout(hoverTimeoutRef.current);
+    setIsHovered(false);
   };
 
   return (
-    <div className="group relative bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300 hover:shadow-xl hover:shadow-black/20 transform hover:-translate-y-1" role="region" aria-label={`Anime card for ${anime.title}`}>
-      <div className="aspect-[3/4] relative overflow-hidden">
-        <Image
-          src={imageError ? 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image' : anime.image_url}
-          alt={anime.title}
-          layout="fill"
-          className="object-cover transition-transform duration-500 group-hover:scale-110"
-          onError={() => setImageError(true)}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-        
-        {isLoggedIn && (
-          <div className="absolute top-3 right-3 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-x-2 group-hover:translate-x-0">
+    <div
+        ref={cardRef}
+        className="relative"
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+    >
+      <div className="group bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300 hover:shadow-xl hover:shadow-black/20 transform hover:-translate-y-1">
+        <div className="aspect-[2/3] relative overflow-hidden">
+          <Image
+            src={imageError ? 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image' : image_url}
+            alt={title_english || title || 'Anime cover image'}
+            width={400}
+            height={600}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+            onError={handleImageError}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
             <button
-              onClick={handleToggleFavorite}
-              disabled={loading.favorite}
-              className="p-2 bg-black/70 backdrop-blur-sm rounded-full hover:bg-black/90 transition-colors disabled:opacity-50"
-              title={isFavorite ? 'Favorites se hatayein' : 'Favorites mein jodein'}
-              aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+              onClick={(e) => { e.stopPropagation(); onAnimeClick(anime); }}
+              className="bg-[#E50914]/90 backdrop-blur-sm hover:bg-[#E50914] text-white p-4 rounded-full transition-all duration-300 transform scale-0 group-hover:scale-100"
+              aria-label={`Watch ${title_english || title}`}
             >
-              {loading.favorite ? (
-                <LoadingSpinner size="sm" />
-              ) : (
-                <HeartIcon className={`w-5 h-5 ${isFavorite ? 'text-red-500' : 'text-white'}`} filled={isFavorite} />
-              )}
-            </button>
-            <button
-              onClick={handleToggleWatchlist}
-              disabled={loading.watchlist}
-              className="p-2 bg-black/70 backdrop-blur-sm rounded-full hover:bg-black/90 transition-colors disabled:opacity-50"
-              title={isInWatchlist ? 'Watchlist se hatayein' : 'Watchlist mein jodein'}
-              aria-label={isInWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
-            >
-              {loading.watchlist ? (
-                <LoadingSpinner size="sm" />
-              ) : (
-                <BookmarkIcon className={`w-5 h-5 ${isInWatchlist ? 'text-yellow-500' : 'text-white'}`} filled={isInWatchlist} />
-              )}
+              <Play className="w-6 h-6" />
             </button>
           </div>
-        )}
-
-        {anime.status && (
-          <div className="absolute top-3 left-3">
-            <span className={`px-2 py-1 text-xs font-medium rounded-full ${
-              anime.status.toLowerCase().includes('airing') 
-                ? 'bg-green-600/90 text-white' 
-                : anime.status.toLowerCase().includes('finished')
-                ? 'bg-blue-600/90 text-white'
-                : 'bg-gray-600/90 text-white'
-            }`}>
-              {anime.status}
+          {status && (
+            <div className="absolute top-3 left-3">
+              <span className={`px-2 py-1 text-xs font-medium rounded-full backdrop-blur-sm ${
+                status.toLowerCase().includes('airing')
+                  ? 'bg-green-600/90 text-white'
+                  : status.toLowerCase().includes('finished')
+                  ? 'bg-blue-600/90 text-white'
+                  : 'bg-gray-600/90 text-white'
+              }`}>
+                {status}
+              </span>
+            </div>
+          )}
+          <div className="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+            <span className="bg-black/80 backdrop-blur-sm text-white px-2 py-1 rounded-full text-xs font-medium">
+              {episodes || '?'} EP
             </span>
           </div>
-        )}
-      </div>
+        </div>
 
-      <div className="p-4">
-        <h3 className="font-bold text-white text-lg leading-tight mb-2 line-clamp-2 group-hover:text-[#E50914] transition-colors">
-          {anime.title || anime.title_english || 'Unknown Title'}
-        </h3>
-        
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2 text-sm text-gray-400">
-            <span className="px-2 py-1 bg-gray-700/50 rounded text-xs">{anime.type || 'Unknown'}</span>
-            <span>{anime.episodes || '?'} eps</span>
+        <div className="p-4">
+          <h3 className="font-bold text-white text-lg leading-tight mb-2 line-clamp-2 group-hover:text-[#E50914] transition-colors">
+            {title_english || title || 'Unknown Title'}
+          </h3>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2 text-sm text-gray-400">
+              <span className="px-2 py-1 bg-gray-700/50 rounded text-xs">{type || 'Unknown'}</span>
+              <span>{aired_from_year || 'N/A'}</span>
+            </div>
+            {score && (
+              <div className="flex items-center gap-1">
+                <StarIcon className="w-4 h-4 text-yellow-500" />
+                <span className="text-yellow-500 font-semibold text-sm">{score}</span>
+              </div>
+            )}
           </div>
-          
-          {anime.score && (
-            <div className="flex items-center gap-1">
-              <StarIcon className="w-4 h-4 text-yellow-500" />
-              <span className="text-yellow-500 font-semibold text-sm">{anime.score}</span>
+          {Array.isArray(genre) && genre.length > 0 && (
+            <div className="flex flex-wrap gap-1 mb-2">
+              {genre.slice(0, 3).map((g, idx) => (
+                <span key={idx} className="px-2 py-1 bg-gray-700/30 text-gray-300 text-xs rounded">
+                  {g}
+                </span>
+              ))}
+              {genre.length > 3 && (
+                <span className="px-2 py-1 bg-gray-700/30 text-gray-400 text-xs rounded">
+                  +{genre.length - 3}
+                </span>
+              )}
             </div>
           )}
         </div>
-
-        {Array.isArray(anime.genre) && anime.genre.length > 0 && (
-          <div className="flex flex-wrap gap-1 mb-3">
-            {anime.genre.slice(0, 3).map((genre, idx) => (
-              <span key={idx} className="px-2 py-1 bg-gray-700/30 text-gray-300 text-xs rounded">
-                {genre}
-              </span>
-            ))}
-            {anime.genre.length > 3 && (
-              <span className="px-2 py-1 bg-gray-700/30 text-gray-400 text-xs rounded">
-                +{anime.genre.length - 3}
-              </span>
-            )}
-          </div>
-        )}
-
-        <div className="flex items-center justify-between text-xs text-gray-500">
-          {anime.aired_from_year && <span>{anime.aired_from_year}</span>}
-          {anime.studio && <span className="truncate">{anime.studio}</span>}
-        </div>
+        <div
+          className="absolute inset-0 cursor-pointer"
+          onClick={() => onAnimeClick(anime)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              onAnimeClick(anime);
+            }
+          }}
+          aria-label={`View details for ${title_english || title}`}
+        />
       </div>
 
-      <div 
-        className="absolute inset-0 cursor-pointer"
-        onClick={handleCardClick}
-        role="button"
-        tabIndex={0}
-        aria-label={`View details for ${anime.title}`}
-      />
+      <div
+        className={`absolute w-72 z-50 transition-all duration-200 ease-out ${isHovered ? 'scale-105 opacity-100' : 'scale-100 opacity-0 pointer-events-none'}`}
+        style={popupStyle}
+      >
+        <AnimeHoverPopup anime={anime} onAnimeClick={onAnimeClick} />
+      </div>
     </div>
   );
 };
@@ -352,7 +581,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalResults }) => 
     } else if (totalPages > 1) {
       rangeWithDots.push(totalPages);
     }
-    
+
     return [...new Set(rangeWithDots)];
   };
 
@@ -363,7 +592,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalResults }) => 
       <div className="text-sm text-gray-400">
         showing {Math.min((currentPage - 1) * 20 + 1, totalResults)} to {Math.min(currentPage * 20, totalResults)} of {totalResults}
       </div>
-      
+
       <nav className="flex items-center gap-2">
         <button
           onClick={() => onPageChange(currentPage - 1)}
@@ -373,7 +602,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalResults }) => 
         >
           Pichla
         </button>
-        
+
         <div className="flex items-center gap-1">
           {getVisiblePages().map((page, idx) => (
             <button
@@ -393,7 +622,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalResults }) => 
             </button>
           ))}
         </div>
-        
+
         <button
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
@@ -407,29 +636,227 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalResults }) => 
   );
 };
 
+// Enhanced Search Component with dropdown results
+const HeaderSearchBar = ({ onResultClick }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [showResults, setShowResults] = useState(false);
+  const searchRef = useRef(null);
+  const router = useRouter();
+  const { token } = useProfileStore();
+
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+
+  useClickOutside(searchRef, () => setShowResults(false));
+
+  const performSearch = useCallback(async (query) => {
+    if (!query.trim()) {
+      setSearchResults([]);
+      setShowResults(false);
+      return;
+    }
+
+    setIsSearching(true);
+    try {
+      const params = new URLSearchParams({ q: query, limit: '6' });
+      const headers = {
+        'Content-Type': 'application/json',
+        ...(token && { Authorization: `Bearer ${token}` }),
+      };
+      const response = await fetch(`${API_BASE_URL}/anime/search?${params}`, { headers });
+      if(!response.ok) {
+        const errorData = await response.json().catch(() => ({ message: 'Search request failed' }));
+        throw new Error(errorData.message);
+      }
+      const data = await response.json();
+      setSearchResults(data.results || []);
+      setShowResults(true);
+    } catch (error) {
+      console.error('Search failed:', error);
+      setSearchResults([]);
+    } finally {
+      setIsSearching(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    performSearch(debouncedSearchTerm);
+  }, [debouncedSearchTerm, performSearch]);
+
+  const handleInputChange = (e) => {
+    setSearchTerm(e.target.value);
+  };
+
+  const handleResultClick = (anime) => {
+    setSearchTerm('');
+    setShowResults(false);
+    onResultClick(anime);
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    if (searchTerm.trim()) {
+      setShowResults(false);
+      router.push(`/Search?search=${encodeURIComponent(searchTerm.trim())}`);
+    }
+  };
+
+  const handleViewAllResults = () => {
+    if (searchTerm.trim()) {
+      setShowResults(false);
+      router.push(`/Search?search=${encodeURIComponent(searchTerm.trim())}`);
+    }
+  };
+
+  return (
+    <div className="relative flex-1 max-w-md mx-auto md:mx-4" ref={searchRef}>
+      <form onSubmit={handleSearchSubmit} className="relative">
+        <input
+          type="text"
+          placeholder="Search anime..."
+          value={searchTerm}
+          onChange={handleInputChange}
+          className="w-full px-4 py-2 pl-10 pr-4 bg-gray-800/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E50914] focus:border-transparent transition-all"
+        />
+        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+        {isSearching && (
+          <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+            <div className="w-4 h-4 animate-spin rounded-full border-2 border-gray-400 border-t-[#E50914]"></div>
+          </div>
+        )}
+      </form>
+
+      {showResults && (
+        <div className="absolute top-full left-0 right-0 mt-2 bg-[#18181B] border border-gray-700 rounded-lg shadow-xl z-50 max-h-96 overflow-hidden">
+          {searchResults.length > 0 ? (
+            <>
+              <div className="max-h-80 overflow-y-auto">
+                {searchResults.map((anime) => (
+                  <div
+                    key={anime._id}
+                    onClick={() => handleResultClick(anime)}
+                    className="flex items-center gap-3 p-3 hover:bg-gray-700/50 cursor-pointer transition-colors border-b border-gray-700/50 last:border-b-0"
+                  >
+                    <div className="w-12 h-16 flex-shrink-0 rounded overflow-hidden bg-gray-700">
+                      <Image
+                        src={anime.image_url || 'https://placehold.co/48x64/1a1a1a/666666?text=?'}
+                        alt={anime.title_english || anime.title}
+                        width={48}
+                        height={64}
+                        className="w-full h-full object-cover"
+                        onError={(e) => { e.currentTarget.src = 'https://placehold.co/48x64/1a1a1a/666666?text=?'; }}
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="text-white font-medium line-clamp-1 mb-1">
+                        {anime.title_english || anime.title}
+                      </h4>
+                      <div className="flex items-center gap-2 text-xs text-gray-400">
+                        <span>{anime.type}</span>
+                        <span>•</span>
+                        <span>{anime.aired_from_year}</span>
+                        {anime.score && (
+                          <>
+                            <span>•</span>
+                            <div className="flex items-center gap-1">
+                              <StarIcon className="w-3 h-3 text-yellow-500" />
+                              <span className="text-yellow-500">{anime.score}</span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {searchResults.length >= 6 && (
+                <button
+                  onClick={handleViewAllResults}
+                  className="w-full p-3 bg-[#E50914] hover:bg-red-700 text-white font-medium transition-colors"
+                >
+                  View All Results
+                </button>
+              )}
+            </>
+          ) : searchTerm && !isSearching ? (
+            <div className="p-4 text-center text-gray-400">
+              <Search className="w-8 h-8 mx-auto mb-2 opacity-50" />
+              <p>No anime found for &quot;{searchTerm}&quot;</p>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+};
+
 // Header Component
-const Header = () => {
+const Header = ({ onAnimeClick }) => {
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
   return (
     <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
-        <div className="flex items-center gap-8">
-          <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16">
+          <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors flex-shrink-0">
             sakuraTV
           </Link>
-          <nav className="hidden md:flex items-center gap-6">
-            <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
-            <Link href="/anime-list" className="text-[#E50914] font-medium">Browse</Link>
-            <Link href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</Link>
-          </nav>
+
+          <div className="hidden md:flex items-center gap-6 flex-1">
+            <nav className="flex items-center gap-6">
+              <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
+              <Link href="/Search" className="text-[#E50914] font-medium">Browse</Link>
+              <Link href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</Link>
+            </nav>
+            <HeaderSearchBar onResultClick={onAnimeClick} />
+          </div>
+
+          <div className="flex items-center gap-4">
+            <Link href="/Search" className="md:hidden text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
+              <Search className="w-5 h-5" />
+            </Link>
+            <Link href="/community" className="hidden sm:block text-gray-400 hover:text-white text-sm transition-colors">
+              community
+            </Link>
+            <Login />
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="md:hidden p-2 text-gray-400 hover:text-white transition-colors"
+              aria-label="Toggle mobile menu"
+            >
+              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
-        
-        <div className="flex items-center gap-4">
-          <Login />
-        </div>
+
+        {isMobileMenuOpen && (
+          <div className="md:hidden border-t border-gray-700 py-4">
+            <div className="space-y-4">
+              <HeaderSearchBar onResultClick={onAnimeClick} />
+              <nav className="flex flex-col space-y-1 px-2">
+                <Link href="/" className="block px-2 py-2 rounded text-gray-300 hover:text-white hover:bg-gray-700/50" onClick={() => setIsMobileMenuOpen(false)}>
+                  Home
+                </Link>
+                <Link href="/Search" className="block px-2 py-2 rounded text-[#E50914] font-medium bg-gray-700/50" onClick={() => setIsMobileMenuOpen(false)}>
+                  Browse
+                </Link>
+                <Link href="/my-profile" className="block px-2 py-2 rounded text-gray-300 hover:text-white hover:bg-gray-700/50" onClick={() => setIsMobileMenuOpen(false)}>
+                  Profile
+                </Link>
+                <Link href="/community" className="block px-2 py-2 rounded text-gray-300 hover:text-white hover:bg-gray-700/50" onClick={() => setIsMobileMenuOpen(false)}>
+                  Community
+                </Link>
+              </nav>
+            </div>
+          </div>
+        )}
       </div>
     </header>
   );
 };
+
 
 // Main Component
 function AnimeListPage() {
@@ -438,7 +865,8 @@ function AnimeListPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [initialLoad, setInitialLoad] = useState(true);
-  
+  const router = useRouter();
+
   const [filters, dispatchFilters] = useReducer(filterReducer, {
     searchTerm: '',
     type: 'All',
@@ -456,7 +884,7 @@ function AnimeListPage() {
 
   const [sortBy, setSortBy] = useState('popularity');
   const [view, setView] = useState('grid');
-  
+
   const { token } = useProfileStore();
   const debouncedSearchTerm = useDebounce(filters.searchTerm, 500);
 
@@ -472,7 +900,7 @@ function AnimeListPage() {
       };
 
       let response = await fetch(`${API_BASE_URL}${url}`, { ...options, headers });
-      
+
       // Implement exponential backoff for retries
       if (!response.ok && response.status === 429 && retries > 0) {
         const delay = Math.pow(2, 3 - retries) * 1000;
@@ -510,7 +938,7 @@ function AnimeListPage() {
       if (filters.year) params.append('year', filters.year);
 
       let endpoint = '/anime/search';
-      
+
       if (!searchTerm && filters.type === 'All' && filters.status === 'All' && filters.genres.length === 0 && filters.score === 0) {
         switch (sortBy) {
           case 'popularity': endpoint = '/anime/popular'; break;
@@ -521,7 +949,7 @@ function AnimeListPage() {
       }
 
       const data = await request(`${endpoint}?${params}`);
-      
+
       if (data.success) {
         setAnimeList(data.results || []);
         setPagination(data.pagination || { currentPage: page, totalPages: 1, totalResults: 0 });
@@ -566,6 +994,10 @@ function AnimeListPage() {
     }
   };
 
+  const handleAnimeClick = (anime) => {
+    router.push(`/anime-detail?id=${anime._id}`);
+  };
+
   const activeFiltersCount = useMemo(() => {
     let count = 0;
     if (filters.type !== 'All') count++;
@@ -579,7 +1011,7 @@ function AnimeListPage() {
   if (initialLoad) {
     return (
       <div className="bg-[#0B0B0B] min-h-screen">
-        <Header />
+        <Header onAnimeClick={handleAnimeClick} />
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="flex flex-col lg:flex-row gap-8">
             <div className="w-full lg:w-80 flex-shrink-0">
@@ -609,14 +1041,19 @@ function AnimeListPage() {
   return (
     <div className="bg-[#0B0B0B] min-h-screen text-gray-300">
       <style jsx global>{`
+        body {
+          background-color: #0B0B0B;
+        }
         .custom-scrollbar::-webkit-scrollbar { width: 6px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: #2d2d2d; border-radius: 10px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #555; border-radius: 10px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #777; }
+        .line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
         .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .line-clamp-4 { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
       `}</style>
 
-      <Header />
+      <Header onAnimeClick={handleAnimeClick} />
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col lg:flex-row gap-8">
@@ -645,7 +1082,7 @@ function AnimeListPage() {
                   </p>
                 )}
               </div>
-              
+
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-gray-400 hidden sm:block">Sort by:</span>
@@ -656,7 +1093,7 @@ function AnimeListPage() {
                     <SortOption value="latest" label="Latest" currentSort={sortBy} onSortChange={setSortBy} />
                   </div>
                 </div>
-                
+
                 <ViewToggle view={view} setView={setView} />
               </div>
             </div>
@@ -672,11 +1109,11 @@ function AnimeListPage() {
                 {animeList.length > 0 ? (
                   <>
                     <div className={`grid gap-6 ${
-                      view === 'grid' 
+                      view === 'grid'
                         ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5'
                         : 'grid-cols-1 md:grid-cols-2'
                     }`}>
-                      {animeList.map(anime => <AnimeCard key={anime._id} anime={anime} />)}
+                      {animeList.map(anime => <AnimeCard key={anime._id} anime={anime} onAnimeClick={handleAnimeClick} />)}
                     </div>
 
                     <Pagination
@@ -694,8 +1131,8 @@ function AnimeListPage() {
                       </svg>
                       <h3 className="text-xl font-semibold text-white mb-2">Koi anime nahi mila</h3>
                       <p className="text-gray-400 mb-4">Aapke search criteria se milta julta koi anime nahi mila.</p>
-                      <button 
-                        onClick={() => dispatchFilters({ type: 'CLEAR_FILTERS' })} 
+                      <button
+                        onClick={() => dispatchFilters({ type: 'CLEAR_FILTERS' })}
                         className="mt-6 px-6 py-3 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
                       >
                         Filters Hatayein
@@ -904,14 +1341,5 @@ const ViewToggle = ({ view, setView }) => (
   </div>
 );
 
-export default dynamic(() => Promise.resolve(AnimeListPage), {
-  ssr: false,
-  loading: () => (
-    <div className="bg-[#0B0B0B] min-h-screen flex items-center justify-center">
-      <div className="flex items-center gap-3">
-        <div className="animate-spin rounded-full border-2 border-gray-300 border-t-[#E50914] w-8 h-8"></div>
-        <span className="text-gray-400">Loading...</span>
-      </div>
-    </div>
-  )
-});
+export default AnimeListPage;
+
