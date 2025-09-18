@@ -771,8 +771,6 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow }) => {
     const popupRef = useRef(null);
     useClickOutside(popupRef, onClose);
 
-    if (!anime) return null;
-
     // Effect to prevent body scrolling when the modal is open
     useEffect(() => {
         document.body.style.overflow = 'hidden';
@@ -780,6 +778,8 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow }) => {
             document.body.style.overflow = 'unset';
         };
     }, []);
+
+    if (!anime) return null;
 
     const synopsis = anime.background || 'No synopsis available.';
 

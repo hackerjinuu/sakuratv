@@ -74,6 +74,24 @@ const useRouter = () => {
     };
 };
 
+// Mock for Link component (uses simple anchor tag)
+const Link = ({ href, children, ...props }) => <a href={href} {...props}>{children}</a>;
+
+// FIX: Renamed the mock component to avoid conflict with next/image linter rules.
+// This component now uses a standard <img> tag.
+const CustomImage = ({ src, alt, width, height, className, onError, ...props }) => (
+  <img
+    src={src}
+    alt={alt}
+    width={width}
+    height={height}
+    className={className}
+    onError={onError}
+    {...props}
+    style={{ objectFit: 'cover' }} // removed forced width/height 100%
+  />
+);
+
 // --- MODIFIED Login Component ---
 const Login = () => {
   const { isLoggedIn, user, logout } = useProfileStore();
@@ -97,7 +115,7 @@ const Login = () => {
           aria-haspopup="true"
           aria-expanded={isDropdownOpen}
         >
-          <Image
+          <CustomImage
             src={user.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.username)}&background=E50914&color=fff`}
             alt={user.username}
             width={32}
@@ -141,26 +159,6 @@ const Login = () => {
     </button>
   );
 };
-
-
-// Mock for Link component (uses simple anchor tag)
-const Link = ({ href, children, ...props }) => <a href={href} {...props}>{children}</a>;
-
-// Mock for Image component (uses simple img tag)
-const Image = ({ src, alt, width, height, className, onError, ...props }) => (
-  <img
-    src={src}
-    alt={alt}
-    width={width}
-    height={height}
-    className={className}
-    onError={onError}
-    {...props}
-    style={{ objectFit: 'cover' }} // removed forced width/height 100%
-  />
-);
-
-
 
 // API Configuration
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
@@ -466,7 +464,7 @@ const AnimeCard = ({ anime, onAnimeClick }) => {
     >
       <div className="group bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300 hover:shadow-xl hover:shadow-black/20 transform hover:-translate-y-1">
         <div className="aspect-[2/3] relative overflow-hidden">
-          <Image
+          <CustomImage
             src={imageError ? 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image' : image_url}
             alt={title_english || title || 'Anime cover image'}
             width={400}
@@ -743,7 +741,7 @@ const HeaderSearchBar = ({ onResultClick }) => {
                     className="flex items-center gap-3 p-3 hover:bg-gray-700/50 cursor-pointer transition-colors border-b border-gray-700/50 last:border-b-0"
                   >
                     <div className="w-12 h-16 flex-shrink-0 rounded overflow-hidden bg-gray-700">
-                      <Image
+                      <CustomImage
                         src={anime.image_url || 'https://placehold.co/48x64/1a1a1a/666666?text=?'}
                         alt={anime.title_english || anime.title}
                         width={48}
@@ -866,16 +864,19 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow }) => {
     const popupRef = useRef(null);
     useClickOutside(popupRef, onClose);
 
-    if (!anime) return null;
-
-    // Effect to prevent body scrolling when the modal is open
+    // FIX: Moved useEffect hook before the early return to respect the Rules of Hooks.
+    // The effect now depends on the `anime` prop to conditionally apply styles.
     useEffect(() => {
-        const originalStyle = window.getComputedStyle(document.body).overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            document.body.style.overflow = originalStyle;
-        };
-    }, []);
+        if (anime) {
+            const originalStyle = window.getComputedStyle(document.body).overflow;
+            document.body.style.overflow = 'hidden';
+            return () => {
+                document.body.style.overflow = originalStyle;
+            };
+        }
+    }, [anime]); // Re-run the effect when the anime prop changes.
+
+    if (!anime) return null;
 
     const synopsis = anime.background || 'No synopsis available.';
 
@@ -885,9 +886,9 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow }) => {
                 ref={popupRef} 
                 className="w-full max-w-full sm:max-w-sm bg-gradient-to-br from-[#1c1c1f] to-[#121212] border-t-2 sm:border-2 border-[#E50914]/50 rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[85vh] flex flex-col animate-slide-up-fade"
             >
-                {/* Header with Image and Close Button (non-scrollable) */}
+                {/* Header with CustomImage and Close Button (non-scrollable) */}
                 <div className="relative h-48 sm:h-56 rounded-t-2xl overflow-hidden flex-shrink-0">
-                     <Image
+                     <CustomImage
                         src={anime.image_url || 'https://placehold.co/400x225/1a1a1a/666666?text=Anime'}
                         alt={anime.title_english || anime.title}
                         width={400}
