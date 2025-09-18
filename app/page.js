@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import {
-  Play, Star, Calendar, Clock, Eye, ChevronRight, Search, Filter,
+  Play, Star, Clock, Eye, ChevronRight, ChevronLeft, Search, Filter,
   TrendingUp, Bookmark, Share2, Download, Settings, User, Bell,
   Menu, X, Plus, AlertCircle, Heart, BookmarkIcon, Tv, Film, Sparkles, Clapperboard
 } from 'lucide-react';
@@ -207,7 +207,7 @@ const StarIcon = ({ className, filled = true }) => (
   </svg>
 );
 
-// --- UPDATED --- Anime Hover Popup Component
+// Anime Hover Popup Component (For Desktop)
 const AnimeHoverPopup = ({ anime, onAnimeClick }) => {
     if (!anime) return null;
 
@@ -262,8 +262,6 @@ const AnimeHoverPopup = ({ anime, onAnimeClick }) => {
 };
 
 // --- LAZY LOADED COMPONENT ---
-// We use next/dynamic to lazy-load the popup. This defers loading the component 
-// until it's actually needed (on hover), improving initial page performance.
 const LazyAnimeHoverPopup = dynamic(() => Promise.resolve(AnimeHoverPopup), {
   loading: () => (
     <div className="w-full min-h-60 rounded-xl bg-[#1c1c1f] border border-gray-700 shadow-2xl p-4 flex flex-col">
@@ -277,11 +275,11 @@ const LazyAnimeHoverPopup = dynamic(() => Promise.resolve(AnimeHoverPopup), {
       </div>
     </div>
   ),
-  ssr: false, // This component is interactive and only needed on the client-side
+  ssr: false, 
 });
 
 
-// --- UPDATED --- Anime Card with Hover Logic
+// --- Anime Card with Hover Logic for Desktop ---
 const AnimeCard = ({ anime, onAnimeClick }) => {
   const [imageError, setImageError] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -306,6 +304,9 @@ const AnimeCard = ({ anime, onAnimeClick }) => {
   };
 
   const handleMouseEnter = () => {
+    // MODIFICATION: Disable hover popup on touch devices / smaller screens
+    if (window.innerWidth < 1024) return;
+
     hoverTimeoutRef.current = setTimeout(() => {
         if (cardRef.current) {
             const rect = cardRef.current.getBoundingClientRect();
@@ -426,19 +427,16 @@ const AnimeCard = ({ anime, onAnimeClick }) => {
       </div>
 
       <div 
-        className={`absolute w-72 z-50 transition-all duration-200 ease-out ${isHovered ? 'scale-105 opacity-100' : 'scale-100 opacity-0 pointer-events-none'}`}
+        className={`absolute w-72 z-50 transition-all duration-200 ease-out hidden lg:block ${isHovered ? 'scale-105 opacity-100' : 'scale-100 opacity-0 pointer-events-none'}`}
         style={popupStyle}
       >
-        {/* Only render the popup content when hovered to trigger lazy loading */}
         {isHovered && <LazyAnimeHoverPopup anime={anime} onAnimeClick={onAnimeClick} />}
       </div>
     </div>
   );
 };
 
-// --- NEW LAZY LOAD WRAPPER FOR ANIME CARDS ---
-// This component uses the Intersection Observer API to lazy-load the AnimeCard
-// only when it is about to enter the viewport. This improves performance for long lists.
+// --- LAZY LOAD WRAPPER FOR ANIME CARDS ---
 const LazyAnimeCard = ({ anime, onAnimeClick }) => {
   const [isVisible, setIsVisible] = useState(false);
   const placeholderRef = useRef(null);
@@ -454,7 +452,6 @@ const LazyAnimeCard = ({ anime, onAnimeClick }) => {
         });
       },
       {
-        // Start loading the card when it's 200px away from the bottom of the viewport
         rootMargin: '0px 0px 200px 0px',
       }
     );
@@ -706,34 +703,27 @@ const Header = ({ onAnimeClick }) => {
   );
 };
 
-// --- FULLY RESPONSIVE WELCOME POPUP COMPONENT (FIXED FOR MOBILE VIEW) ---
+// --- FULLY RESPONSIVE WELCOME POPUP COMPONENT ---
 const WelcomePopup = ({ onClose }) => {
   const popupRef = useRef(null);
   useClickOutside(popupRef, onClose);
 
   return (
-    // Reverted to grid layout for robust centering. Added padding to the overlay.
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] transition-opacity duration-300 animate-fade-in grid place-items-center p-4">
       <div
         ref={popupRef}
-        // Removed fixed positioning; centering is now handled by the parent grid.
-        // `w-full` with `max-w-sm` makes it responsive and compact on small screens.
         className="w-full max-w-sm bg-gradient-to-br from-[#1c1c1f] to-[#121212] border border-gray-700/50 rounded-xl shadow-2xl text-center max-h-[90vh] overflow-y-auto animate-slide-up-fade p-6"
       >
-        {/* Icon */}
         <div className="w-12 h-12 sm:w-14 sm:h-14 mx-auto mb-3 sm:mb-4 bg-[#E50914]/20 rounded-full flex items-center justify-center border-2 border-[#E50914]">
           <Tv className="w-6 h-6 sm:w-7 sm:h-7 text-[#E50914]" />
         </div>
         
-        {/* Title */}
         <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-white mb-2">Welcome to sakuraTV!</h2>
         
-        {/* Description */}
         <p className="text-gray-400 mb-4 sm:mb-6 text-xs sm:text-sm">
           Your ultimate destination for Hindi-dubbed anime. Here&apos;s what we offer:
         </p>
         
-        {/* Features List */}
         <ul className="space-y-3 sm:space-y-4 text-left mb-6 sm:mb-8">
           <li className="flex items-start gap-3 sm:gap-4">
             <div className="bg-[#E50914]/10 p-1.5 rounded-full mt-0.5 flex-shrink-0">
@@ -764,7 +754,6 @@ const WelcomePopup = ({ onClose }) => {
           </li>
         </ul>
 
-        {/* CTA Button */}
         <button
           onClick={onClose}
           className="w-full bg-[#E50914] hover:bg-red-700 text-white font-medium py-2.5 sm:py-3 px-4 rounded-lg transition-all transform hover:scale-105 text-sm sm:text-base"
@@ -774,6 +763,95 @@ const WelcomePopup = ({ onClose }) => {
       </div>
     </div>
   );
+};
+
+
+// --- NEW Mobile Anime Details Popup ---
+const MobileAnimePopup = ({ anime, onClose, onWatchNow }) => {
+    const popupRef = useRef(null);
+    useClickOutside(popupRef, onClose);
+
+    if (!anime) return null;
+
+    // Effect to prevent body scrolling when the modal is open
+    useEffect(() => {
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.body.style.overflow = 'unset';
+        };
+    }, []);
+
+    const synopsis = anime.background || 'No synopsis available.';
+
+    return (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
+            <div 
+                ref={popupRef} 
+                className="w-full max-w-full sm:max-w-sm bg-gradient-to-br from-[#1c1c1f] to-[#121212] border-t-2 sm:border-2 border-[#E50914]/50 rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[85vh] flex flex-col animate-slide-up-fade"
+            >
+                {/* Header with Image and Close Button */}
+                <div className="relative h-48 sm:h-56 rounded-t-2xl overflow-hidden flex-shrink-0">
+                     <Image
+                        src={anime.image_url || 'https://placehold.co/400x225/1a1a1a/666666?text=Anime'}
+                        alt={anime.title_english || anime.title}
+                        fill
+                        className="w-full h-full object-cover"
+                        onError={(e) => { e.currentTarget.src = 'https://placehold.co/400x225/1a1a1a/666666?text=Anime'; }}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#18181B] via-[#18181B]/70 to-transparent" />
+                    <button onClick={onClose} className="absolute top-4 right-4 bg-black/60 p-2 rounded-full text-white hover:bg-black/80 transition-colors z-10" aria-label="Close popup">
+                        <X className="w-5 h-5" />
+                    </button>
+                    <div className="absolute bottom-0 left-0 p-4 w-full">
+                         <h3 className="font-bold text-xl text-white line-clamp-2">{anime.title_english || anime.title}</h3>
+                    </div>
+                </div>
+
+                {/* Scrollable Content Area */}
+                <div className="p-4 overflow-y-auto no-scrollbar">
+                    <div className="flex items-center gap-2 text-xs text-gray-400 mb-4 flex-wrap">
+                        {anime.score && (
+                            <div className="flex items-center gap-1 text-yellow-400 font-semibold">
+                                <Star className="w-3.5 h-3.5 fill-current" />
+                                <span>{anime.score}</span>
+                            </div>
+                        )}
+                        {anime.score && <span className="text-gray-600">•</span>}
+                        <span className="bg-gray-700/50 px-2 py-0.5 rounded text-gray-300">{anime.type}</span>
+                        <span className="text-gray-600">•</span>
+                        <span>{anime.episodes || '?'} Ep</span>
+                        {anime.status && <><span className="text-gray-600">•</span><span className="capitalize">{anime.status.replace(/_/g, ' ')}</span></>}
+                    </div>
+
+                    <p className="text-sm text-gray-300 mb-4">
+                        {synopsis}
+                    </p>
+                    
+                    {Array.isArray(anime.genre) && anime.genre.length > 0 && (
+                         <div className="flex flex-wrap gap-1.5 mb-2">
+                            {anime.genre.map(g => (
+                                <span key={g} className="text-xs bg-gray-700/50 px-2 py-1 rounded-full">{g}</span>
+                            ))}
+                        </div>
+                    )}
+                </div>
+                
+                {/* Action Buttons Footer */}
+                <div className="flex items-center gap-3 mt-auto p-4 border-t border-gray-700/50 flex-shrink-0">
+                    <button
+                        onClick={onWatchNow}
+                        className="flex-1 bg-[#E50914] hover:bg-red-700 text-white px-4 py-2.5 rounded-lg font-semibold flex items-center justify-center gap-2 transition-transform duration-200 transform hover:scale-105"
+                    >
+                        <Play className="w-4 h-4" />
+                        Watch Now
+                    </button>
+                    <button className="p-2.5 rounded-lg transition-colors bg-gray-800/80 hover:bg-gray-700/80 border border-gray-600" title="Add to Watchlist">
+                        <Plus className="w-5 h-5" />
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
 };
 
 
@@ -788,10 +866,12 @@ const HomePage = () => {
   const [pages, setPages] = useState({ trending: 1, latest: 1, topRated: 1, popular: 1 });
   const [hasMore, setHasMore] = useState({ trending: true, latest: true, topRated: true, popular: true });
   const [showPopup, setShowPopup] = useState(false);
+  const [currentSlide, setCurrentSlide] = useState(0);
+  // MODIFICATION: State to manage the selected anime for the mobile popup
+  const [selectedAnimeForMobile, setSelectedAnimeForMobile] = useState(null);
 
-  // Show popup on initial load
+  // Show welcome popup on initial load
   useEffect(() => {
-    // We use a timeout to prevent the popup from flashing aggressively on hot-reloads in development
     const timer = setTimeout(() => {
       setShowPopup(true);
     }, 500); 
@@ -847,6 +927,17 @@ const HomePage = () => {
     };
     fetchInitialData();
   }, []);
+  
+  // Auto-slide for the trending carousel
+  useEffect(() => {
+    if (animeData.trending.length > 1) {
+      const interval = setInterval(() => {
+        setCurrentSlide(prev => (prev + 1) % animeData.trending.slice(0, 4).length);
+      }, 5000);
+      return () => clearInterval(interval);
+    }
+  }, [animeData.trending]);
+
 
   const loadMoreAnime = () => {
     if (hasMore[activeTab] && !loading) {
@@ -861,15 +952,21 @@ const HomePage = () => {
     }
   };
 
+  // MODIFICATION: Handle anime clicks for both mobile and desktop
   const handleAnimeClick = (anime) => {
-    if (anime?._id) {
+    const isMobile = window.innerWidth < 1024; // Use lg breakpoint to differentiate touch vs hover devices
+
+    if (isMobile && anime?._id) {
+      // On mobile, show the details popup
+      setSelectedAnimeForMobile(anime);
+    } else if (anime?._id) {
+      // On desktop, navigate directly to the details page
       router.push(`/anime-detail?id=${anime._id}`);
     }
   };
 
+  const trendingAnimeForSlider = animeData.trending.slice(0, 4);
   const currentData = animeData[activeTab] || [];
-  // Use the first popular anime as the featured one
-  const featuredAnime = animeData.popular[0];
 
   if (loading && Object.values(animeData).every(arr => arr.length === 0)) {
     return (
@@ -883,12 +980,10 @@ const HomePage = () => {
         <Header onAnimeClick={handleAnimeClick} />
 
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Featured skeleton */}
           <div className="relative h-[60vh] md:h-[500px] overflow-hidden rounded-2xl mb-12">
             <Skeleton className="w-full h-full" />
           </div>
 
-          {/* Tab skeleton */}
           <div className="mb-8">
             <div className="flex items-center gap-8 border-b border-gray-800">
               {[...Array(4)].map((_, i) => (
@@ -897,7 +992,6 @@ const HomePage = () => {
             </div>
           </div>
 
-          {/* Cards skeleton */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
             {[...Array(12)].map((_, i) => <SkeletonCard key={i} />)}
           </div>
@@ -925,24 +1019,42 @@ const HomePage = () => {
         @keyframes slide-up-fade {
           from {
             opacity: 0;
-            transform: translateY(20px);
+            transform: translateY(40px) scale(0.98);
           }
           to {
             opacity: 1;
-            transform: translateY(0);
+            transform: translateY(0) scale(1);
+          }
+        }
+        @media (max-width: 640px) {
+          @keyframes slide-up-fade {
+            from {
+              opacity: 0;
+              transform: translateY(100%);
+            }
+            to {
+              opacity: 1;
+              transform: translateY(0);
+            }
           }
         }
         .animate-slide-up-fade {
-          animation: slide-up-fade 0.4s ease-out forwards;
+          animation: slide-up-fade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
-        /* Custom scrollbar hiding utility */
         .no-scrollbar::-webkit-scrollbar {
             display: none;
         }
         .no-scrollbar {
-            -ms-overflow-style: none;  /* IE and Edge */
-            scrollbar-width: none;  /* Firefox */
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        
+        .trending-slide-enter-active, .trending-slide-leave-active {
+          transition: opacity 0.7s ease-in-out;
+        }
+        .trending-slide-enter-from, .trending-slide-leave-to {
+          opacity: 0;
         }
 
       `}</style>
@@ -950,56 +1062,94 @@ const HomePage = () => {
       {showPopup && <WelcomePopup onClose={() => setShowPopup(false)} />}
 
       <Header onAnimeClick={handleAnimeClick} />
-
-      {/* Featured Section */}
-      {featuredAnime && (
-        <section className="relative h-[50vh] md:h-[450px] overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent z-10" />
-          <Image
-            src={featuredAnime.image_url || 'https://placehold.co/1200x500/1a1a1a/666666?text=Featured+Anime'}
-            alt={featuredAnime.title_english || featuredAnime.title || 'Featured Anime'}
-            fill
-            className="w-full h-full object-cover object-center"
-            quality={100}
-            priority={true}
-            onError={(e) => { e.currentTarget.src = 'https://placehold.co/1200x500/1a1a1a/666666?text=Featured+Anime'; }}
-          />
-          <div className="absolute inset-0 z-20 flex items-center">
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 w-full">
-              <div className="max-w-md md:max-w-2xl">
-                <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold mb-3 text-white">
-                  {featuredAnime.title_english || featuredAnime.title || 'Unknown Title'}
-                </h1>
-                <p className="text-gray-300 mb-4 leading-relaxed line-clamp-2 sm:line-clamp-3 text-sm">
-                  {featuredAnime.background || 'No description available.'}
-                </p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5">
-                  <div className="flex items-center gap-2 text-sm text-gray-300">
-                    <StarIcon className="w-4 h-4 text-yellow-400" />
-                    <span>{featuredAnime.score || 'N/A'}</span>
+      
+      {trendingAnimeForSlider.length > 0 && (
+        <section className="relative h-[60vh] md:h-[500px] overflow-hidden">
+          {trendingAnimeForSlider.map((anime, index) => (
+            <div
+              key={anime._id}
+              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${currentSlide === index ? 'opacity-100 z-20' : 'opacity-0 z-10'}`}
+            >
+              <div className="relative h-full w-full">
+                <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent z-10" />
+                <Image
+                  src={anime.image_url || 'https://placehold.co/1200x500/1a1a1a/666666?text=Featured+Anime'}
+                  alt={anime.title_english || anime.title || 'Featured Anime'}
+                  fill
+                  className="w-full h-full object-cover object-center"
+                  quality={100}
+                  priority={true}
+                  onError={(e) => { e.currentTarget.src = 'https://placehold.co/1200x500/1a1a1a/666666?text=Featured+Anime'; }}
+                />
+                <div className="absolute inset-0 z-20 flex items-center">
+                  <div className="container mx-auto px-4 sm:px-6 lg:px-8 w-full">
+                    <div className="max-w-md md:max-w-2xl">
+                      <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold mb-3 text-white">
+                        {anime.title_english || anime.title || 'Unknown Title'}
+                      </h1>
+                      <p className="text-gray-300 mb-4 leading-relaxed line-clamp-2 sm:line-clamp-3 text-sm">
+                        {anime.background || 'No description available.'}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5">
+                        <div className="flex items-center gap-2 text-sm text-gray-300">
+                          <StarIcon className="w-4 h-4 text-yellow-400" />
+                          <span>{anime.score || 'N/A'}</span>
+                        </div>
+                        <span className="text-gray-400 hidden sm:inline">•</span>
+                        <span className="text-sm text-gray-300">{anime.aired_from_year || 'N/A'}</span>
+                        <span className="text-gray-400 hidden sm:inline">•</span>
+                        <span className="text-sm text-gray-300">{anime.type || 'TV'}</span>
+                        <span className="text-gray-400 hidden sm:inline">•</span>
+                        <span className="text-sm text-gray-300">{anime.episodes || '?'} Episodes</span>
+                      </div>
+                      <div className="flex items-center gap-2 sm:gap-4">
+                        <button
+                          onClick={() => handleAnimeClick(anime)}
+                          className="bg-[#E50914] hover:bg-red-700 text-white px-3 py-2 sm:px-8 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base"
+                        >
+                          <Play className="w-4 h-4 sm:w-5 sm:h-5" />
+                          Watch Now
+                        </button>
+                        <button className="bg-gray-800/80 hover:bg-gray-700/80 backdrop-blur-sm text-white px-3 py-2 sm:px-6 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base border border-gray-600">
+                          <Bookmark className="w-4 h-4 sm:w-5 sm:h-5" />
+                          Add to List
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <span className="text-gray-400 hidden sm:inline">•</span>
-                  <span className="text-sm text-gray-300">{featuredAnime.aired_from_year || 'N/A'}</span>
-                  <span className="text-gray-400 hidden sm:inline">•</span>
-                  <span className="text-sm text-gray-300">{featuredAnime.type || 'TV'}</span>
-                  <span className="text-gray-400 hidden sm:inline">•</span>
-                  <span className="text-sm text-gray-300">{featuredAnime.episodes || '?'} Episodes</span>
-                </div>
-                <div className="flex items-center gap-2 sm:gap-4">
-                  <button
-                    onClick={() => handleAnimeClick(featuredAnime)}
-                    className="bg-[#E50914] hover:bg-red-700 text-white px-3 py-2 sm:px-8 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base"
-                  >
-                    <Play className="w-4 h-4 sm:w-5 sm:h-5" />
-                    Watch Now
-                  </button>
-                  <button className="bg-gray-800/80 hover:bg-gray-700/80 backdrop-blur-sm text-white px-3 py-2 sm:px-6 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base border border-gray-600">
-                    <Bookmark className="w-4 h-4 sm:w-5 sm:h-5" />
-                    Add to List
-                  </button>
                 </div>
               </div>
             </div>
+          ))}
+          
+          {trendingAnimeForSlider.length > 1 && (
+            <>
+              <button
+                onClick={() => setCurrentSlide(prev => (prev - 1 + trendingAnimeForSlider.length) % trendingAnimeForSlider.length)}
+                className="absolute left-4 top-1/2 transform -translate-y-1/2 z-30 bg-black/50 hover:bg-black/70 p-3 rounded-full transition-colors"
+                aria-label="Previous slide"
+              >
+                <ChevronLeft className="w-6 h-6 text-white" />
+              </button>
+              <button
+                onClick={() => setCurrentSlide(prev => (prev + 1) % trendingAnimeForSlider.length)}
+                className="absolute right-4 top-1/2 transform -translate-y-1/2 z-30 bg-black/50 hover:bg-black/70 p-3 rounded-full transition-colors"
+                aria-label="Next slide"
+              >
+                <ChevronRight className="w-6 h-6 text-white" />
+              </button>
+            </>
+          )}
+
+          <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 z-30 flex items-center gap-2">
+            {trendingAnimeForSlider.map((_, index) => (
+              <button
+                key={index}
+                onClick={() => setCurrentSlide(index)}
+                className={`w-2.5 h-2.5 rounded-full transition-colors ${currentSlide === index ? 'bg-[#E50914] scale-125' : 'bg-gray-400/50 hover:bg-gray-300'}`}
+                aria-label={`Go to slide ${index + 1}`}
+              />
+            ))}
           </div>
         </section>
       )}
@@ -1011,7 +1161,6 @@ const HomePage = () => {
           </div>
         )}
 
-        {/* Tab Navigation */}
         <div className="mb-8 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-4 sm:gap-6 md:gap-8 border-b border-gray-800 whitespace-nowrap">
             <button
@@ -1061,7 +1210,6 @@ const HomePage = () => {
           </div>
         </div>
 
-        {/* Content */}
         {loading && currentData.length === 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
             {[...Array(12)].map((_, i) => <SkeletonCard key={i} />)}
@@ -1074,10 +1222,8 @@ const HomePage = () => {
               ))}
             </div>
 
-            {/* Loading spinner for subsequent loads */}
             {loading && <LoadingSpinner />}
 
-            {/* "See More" button */}
             {hasMore[activeTab] && !loading && (
               <div className="text-center mt-12">
                 <button
@@ -1090,7 +1236,6 @@ const HomePage = () => {
               </div>
             )}
 
-            {/* End of content message */}
             {!hasMore[activeTab] && !loading && (
               <div className="text-center mt-12 py-8 bg-[#18181B] rounded-xl border border-gray-700/50">
                 <p className="text-gray-500">You&apos;ve reached the end!</p>
@@ -1120,10 +1265,9 @@ const HomePage = () => {
         )}
       </main>
 
-      {/* Footer */}
       <footer className="bg-[#18181B] border-t border-gray-800 mt-16">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-8">
             <div>
               <h3 className="text-xl font-bold text-[#E50914] mb-4">sakuraTV</h3>
               <p className="text-gray-400 text-sm">Your ultimate destination for anime streaming.</p>
@@ -1158,6 +1302,20 @@ const HomePage = () => {
           </div>
         </div>
       </footer>
+      
+      {/* MODIFICATION: Render the Mobile Anime Details Popup when an anime is selected */}
+      {selectedAnimeForMobile && (
+        <MobileAnimePopup
+            anime={selectedAnimeForMobile}
+            onClose={() => setSelectedAnimeForMobile(null)}
+            onWatchNow={() => {
+                if (selectedAnimeForMobile?._id) {
+                    router.push(`/anime-detail?id=${selectedAnimeForMobile._id}`);
+                }
+                setSelectedAnimeForMobile(null);
+            }}
+        />
+      )}
     </div>
   );
 };
