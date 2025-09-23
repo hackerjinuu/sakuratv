@@ -7,7 +7,7 @@ import {
   Heart,
   Bell,
   FileCog,
-  Settings,
+  HelpCircle,
   LogOut,
   ChevronRight,
   LogIn,
@@ -61,12 +61,19 @@ export default function UserProfilePanel() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  // Store state and actions
+  const { isLoggedIn, user, login, logout, register, fetchUserData } = useProfileStore();
+
   useEffect(() => {
     setIsClient(true);
   }, []);
-
-  // Store state and actions
-  const { isLoggedIn, user, login, logout, register } = useProfileStore();
+  
+  // Fetch fresh user data on mount if logged in to prevent showing stale data
+  useEffect(() => {
+    if (isClient && isLoggedIn) {
+      fetchUserData();
+    }
+  }, [isClient, isLoggedIn, fetchUserData]);
 
   const resetFormState = () => {
     setEmail('');
@@ -81,109 +88,64 @@ export default function UserProfilePanel() {
   };
 
   // Validation functions
-  const validateEmail = (email) => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
-  };
-
-  const validatePassword = (password) => {
-    return password.length >= 8;
-  };
-
   const validateForm = () => {
     if (mode === 'login') {
-      if (!email || !password) {
-        setError('Please fill in all fields');
-        return false;
-      }
-      if (!validateEmail(email)) {
-        setError('Please enter a valid email address');
-        return false;
-      }
+      if (!email || !password) return { valid: false, msg: 'Please fill in all fields' };
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { valid: false, msg: 'Please enter a valid email address' };
     } else {
-      if (!username || !email || !password || !confirmPassword) {
-        setError('Please fill in all fields');
-        return false;
-      }
-      if (username.length < 3) {
-        setError('Username must be at least 3 characters long');
-        return false;
-      }
-      if (!validateEmail(email)) {
-        setError('Please enter a valid email address');
-        return false;
-      }
-      if (!validatePassword(password)) {
-        setError('Password must be at least 8 characters long');
-        return false;
-      }
-      if (password !== confirmPassword) {
-        setError('Passwords do not match');
-        return false;
-      }
+      if (!username || !email || !password || !confirmPassword) return { valid: false, msg: 'Please fill in all fields' };
+      if (username.length < 3) return { valid: false, msg: 'Username must be at least 3 characters long' };
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { valid: false, msg: 'Please enter a valid email address' };
+      if (password.length < 8) return { valid: false, msg: 'Password must be at least 8 characters long' };
+      if (password !== confirmPassword) return { valid: false, msg: 'Passwords do not match' };
     }
-    return true;
+    return { valid: true };
   };
 
-  // Login submission handler
-  const handleLogin = async (e) => {
+  // Submission handler
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSuccess('');
 
-    if (!validateForm()) return;
-
-    setIsLoading(true);
-    
-    try {
-      await login(email, password);
-      setSuccess('Login successful! Welcome back.');
-      setTimeout(() => {
-        setDialogOpen(false);
-        resetFormState();
-      }, 1500);
-    } catch (err) {
-      setError(err.message || 'Login failed. Please check your credentials.');
-    } finally {
-      setIsLoading(false);
+    const validation = validateForm();
+    if (!validation.valid) {
+      setError(validation.msg);
+      return;
     }
-  };
-
-  // Registration submission handler
-  const handleRegister = async (e) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
-
-    if (!validateForm()) return;
 
     setIsLoading(true);
     
     try {
-      await register(username, email, password, confirmPassword);
-      setSuccess('Account created successfully! Welcome to our platform.');
-      setTimeout(() => {
-        setDialogOpen(false);
-        resetFormState();
-      }, 1500);
+        if (mode === 'login') {
+            await login(email, password);
+            setSuccess('Login successful! Welcome back.');
+        } else {
+            await register(username, email, password, confirmPassword);
+            setSuccess('Account created successfully! Welcome.');
+        }
+        setTimeout(() => {
+            setDialogOpen(false);
+            resetFormState();
+        }, 1500);
     } catch (err) {
-      setError(err.message || 'Registration failed. Please try again.');
+      setError(err.message || 'An unexpected error occurred. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleModeSwitch = () => {
-    setMode(mode === 'login' ? 'register' : 'login');
+    setMode(prev => prev === 'login' ? 'register' : 'login');
     resetFormState();
   };
 
   const menuItems = [
     { label: 'Profile', icon: User, action: () => router.push('/my-profile') },
-    { label: 'Continue Watching', icon: History, action: () => router.push('/my-profile') },
-    { label: 'Watch List', icon: Heart, action: () => router.push('/my-profile') },
+    { label: 'Continue Watching', icon: History, action: () => router.push('/my-profile#watchlist') },
+    { label: 'Watch List', icon: Heart, action: () => router.push('/my-profile#favorites') },
     { label: 'Notifications', icon: Bell, action: () => router.push('/my-profile') },
-    { label: 'MAL Import / Export', icon: FileCog, action: () => router.push('/my-profile') },
+    { label: 'MAL Import / Export', icon: FileCog, action: () => router.push('/coming') },
   ];
 
   if (!isClient) {
@@ -196,7 +158,7 @@ export default function UserProfilePanel() {
         setDialogOpen(isOpen);
         if (!isOpen) {
           resetFormState();
-          setMode('login'); // Reset to login mode when closing
+          setMode('login');
         }
       }}>
         <DialogTrigger asChild>
@@ -208,190 +170,52 @@ export default function UserProfilePanel() {
         <DialogContent className="sm:max-w-[450px] max-w-[95vw] bg-[#1A1A1A] border-gray-700 text-gray-200 p-6">
           <DialogHeader>
             <DialogTitle className="text-white text-2xl flex items-center gap-2">
-              {mode === 'login' ? (
-                <>
-                  <LogIn className="h-6 w-6 text-[#E50914]" />
-                  Sign In
-                </>
-              ) : (
-                <>
-                  <UserPlus className="h-6 w-6 text-[#E50914]" />
-                  Create Account
-                </>
-              )}
+              {mode === 'login' ? <><LogIn className="h-6 w-6 text-[#E50914]" />Sign In</> : <><UserPlus className="h-6 w-6 text-[#E50914]" />Create Account</>}
             </DialogTitle>
             <DialogDescription className="text-gray-400">
-              {mode === 'login' 
-                ? 'Welcome back! Please sign in to your account.'
-                : 'Join our community and start your anime adventure today.'}
+              {mode === 'login' ? 'Welcome back! Sign in to continue.' : 'Join us and start your anime adventure.'}
             </DialogDescription>
           </DialogHeader>
           
-          {success && (
-            <div className="text-center text-green-400 text-sm p-3 bg-green-900/20 border border-green-700/50 rounded-md flex items-center gap-2">
-              <div className="h-2 w-2 bg-green-400 rounded-full"></div>
-              {success}
-            </div>
-          )}
-
-          {error && (
-            <div className="text-center text-red-400 text-sm p-3 bg-red-900/20 border border-red-700/50 rounded-md flex items-center gap-2">
-              <div className="h-2 w-2 bg-red-400 rounded-full"></div>
-              {error}
-            </div>
-          )}
+          {success && <div className="text-center text-green-400 text-sm p-3 bg-green-900/20 border border-green-700/50 rounded-md">{success}</div>}
+          {error && <div className="text-center text-red-400 text-sm p-3 bg-red-900/20 border border-red-700/50 rounded-md">{error}</div>}
           
-          <div className="w-full pt-2">
-          {mode === 'login' ? (
-            <form onSubmit={handleLogin} id="login-form" className="space-y-4 w-full">
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email-login" className="text-gray-300 font-medium">Email Address</Label>
-                  <Input 
-                    id="email-login" 
-                    type="email" 
-                    value={email} 
-                    onChange={(e) => setEmail(e.target.value)} 
-                    className="bg-gray-800/50 border-gray-600 text-white focus:border-[#E50914] focus:ring-[#E50914]/20 transition-colors" 
-                    placeholder="Enter your email"
-                    required 
-                    disabled={isLoading} 
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password-login" className="text-gray-300 font-medium">Password</Label>
-                  <div className="relative">
-                    <Input 
-                      id="password-login" 
-                      type={showPassword ? "text" : "password"} 
-                      value={password} 
-                      onChange={(e) => setPassword(e.target.value)} 
-                      className="bg-gray-800/50 border-gray-600 text-white pr-10 focus:border-[#E50914] focus:ring-[#E50914]/20 transition-colors" 
-                      placeholder="Enter your password"
-                      required 
-                      disabled={isLoading} 
-                    />
-                    <button 
-                      type="button" 
-                      onClick={() => setShowPassword(!showPassword)} 
-                      className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-white transition-colors" 
-                      disabled={isLoading}
-                    >
-                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                    </button>
-                  </div>
+          <form onSubmit={handleSubmit} id="auth-form" className="space-y-4 w-full pt-2">
+            {mode === 'register' && (
+              <div className="space-y-2">
+                <Label htmlFor="username-register" className="text-gray-300">Username</Label>
+                <Input id="username-register" value={username} onChange={(e) => setUsername(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white focus:border-[#E50914]" placeholder="Choose a username" required disabled={isLoading} />
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="email" className="text-gray-300">Email Address</Label>
+              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white focus:border-[#E50914]" placeholder="you@example.com" required disabled={isLoading} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password" className="text-gray-300">Password</Label>
+              <div className="relative">
+                <Input id="password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white pr-10 focus:border-[#E50914]" placeholder="••••••••" required disabled={isLoading} />
+                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-white" disabled={isLoading}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>
+              </div>
+            </div>
+            {mode === 'register' && (
+              <div className="space-y-2">
+                <Label htmlFor="confirm-password" className="text-gray-300">Confirm Password</Label>
+                 <div className="relative">
+                    <Input id="confirm-password" type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white pr-10 focus:border-[#E50914]" placeholder="••••••••" required disabled={isLoading} />
+                    <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-white" disabled={isLoading}>{showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>
                 </div>
               </div>
-            </form>
-          ) : (
-            <form onSubmit={handleRegister} id="register-form" className="space-y-4 w-full">
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="username-register" className="text-gray-300 font-medium">Username</Label>
-                  <Input 
-                    id="username-register" 
-                    value={username} 
-                    onChange={(e) => setUsername(e.target.value)} 
-                    className="bg-gray-800/50 border-gray-600 text-white focus:border-[#E50914] focus:ring-[#E50914]/20 transition-colors" 
-                    placeholder="Choose a username"
-                    required 
-                    disabled={isLoading} 
-                  />
-                  <p className="text-xs text-gray-500">At least 3 characters</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email-register" className="text-gray-300 font-medium">Email Address</Label>
-                  <Input 
-                    id="email-register" 
-                    type="email" 
-                    value={email} 
-                    onChange={(e) => setEmail(e.target.value)} 
-                    className="bg-gray-800/50 border-gray-600 text-white focus:border-[#E50914] focus:ring-[#E50914]/20 transition-colors" 
-                    placeholder="Enter your email"
-                    required 
-                    disabled={isLoading} 
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password-register" className="text-gray-300 font-medium">Password</Label>
-                  <div className="relative">
-                    <Input 
-                      id="password-register" 
-                      type={showPassword ? "text" : "password"} 
-                      value={password} 
-                      onChange={(e) => setPassword(e.target.value)} 
-                      className="bg-gray-800/50 border-gray-600 text-white pr-10 focus:border-[#E50914] focus:ring-[#E50914]/20 transition-colors" 
-                      placeholder="Create a password"
-                      required 
-                      disabled={isLoading} 
-                    />
-                    <button 
-                      type="button" 
-                      onClick={() => setShowPassword(!showPassword)} 
-                      className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-white transition-colors" 
-                      disabled={isLoading}
-                    >
-                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                    </button>
-                  </div>
-                  <p className="text-xs text-gray-500">At least 8 characters</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="confirm-password" className="text-gray-300 font-medium">Confirm Password</Label>
-                  <div className="relative">
-                    <Input 
-                      id="confirm-password" 
-                      type={showConfirmPassword ? "text" : "password"} 
-                      value={confirmPassword} 
-                      onChange={(e) => setConfirmPassword(e.target.value)} 
-                      className="bg-gray-800/50 border-gray-600 text-white pr-10 focus:border-[#E50914] focus:ring-[#E50914]/20 transition-colors" 
-                      placeholder="Confirm your password"
-                      required 
-                      disabled={isLoading} 
-                    />
-                    <button 
-                      type="button" 
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)} 
-                      className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-white transition-colors" 
-                      disabled={isLoading}
-                    >
-                      {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </form>
-          )}
-          </div>
+            )}
+          </form>
 
           <DialogFooter className="flex-col sm:flex-row sm:justify-between sm:items-center pt-4 gap-4">
-            <Button 
-              type="submit" 
-              form={mode === 'login' ? 'login-form' : 'register-form'} 
-              className="w-full sm:w-auto bg-[#E50914] hover:bg-[#E50914]/90 text-white font-medium py-2.5 px-10 transition-all duration-200 disabled:opacity-50 order-1" 
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <div className="flex items-center justify-center gap-2">
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                  {mode === 'login' ? 'Signing In...' : 'Creating...'}
-                </div>
-              ) : (
-                mode === 'login' ? 'Sign In' : 'Create Account'
-              )}
+            <Button type="submit" form="auth-form" className="w-full sm:w-auto bg-[#E50914] hover:bg-[#E50914]/90 text-white font-medium py-2.5 px-10 disabled:opacity-50 order-1" disabled={isLoading}>
+              {isLoading ? <><Loader2 className="h-5 w-5 animate-spin mr-2" />{mode === 'login' ? 'Signing In...' : 'Creating...'}</> : (mode === 'login' ? 'Sign In' : 'Create Account')}
             </Button>
-            
             <div className="text-center sm:text-right order-2">
-              <p className="text-sm text-gray-400 mb-1">
-                {mode === 'login' ? "Don't have an account?" : "Already have an account?"}
-              </p>
-              <button 
-                type="button"
-                onClick={handleModeSwitch} 
-                className="font-semibold text-[#E50914] hover:text-[#E50914]/80 transition-colors disabled:opacity-50"
-                disabled={isLoading}
-              >
-                {mode === 'login' ? 'Create New Account' : 'Sign In Instead'}
+              <button onClick={handleModeSwitch} className="font-semibold text-sm text-[#E50914] hover:text-[#E50914]/80 disabled:opacity-50" disabled={isLoading}>
+                {mode === 'login' ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
               </button>
             </div>
           </DialogFooter>
@@ -400,13 +224,12 @@ export default function UserProfilePanel() {
     );
   }
 
-  // Logged-in user profile dropdown
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-10 w-10 rounded-full hover:ring-2 hover:ring-[#E50914]/20 transition-all duration-200">
+        <Button variant="ghost" className="relative h-10 w-10 rounded-full p-0">
           <Avatar className="h-10 w-10">
-            <AvatarImage src={user?.profileImage || 'https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg'} alt="User Profile" />
+            <AvatarImage src={user?.profileImage || ''} alt="User Profile" />
             <AvatarFallback className="bg-[#E50914] text-white font-semibold">
               {user?.username?.substring(0, 2).toUpperCase() || 'U'}
             </AvatarFallback>
@@ -417,7 +240,7 @@ export default function UserProfilePanel() {
         <DropdownMenuLabel className="font-normal">
           <div className="flex items-center space-x-3 p-2">
             <Avatar className="h-10 w-10">
-               <AvatarImage src={user?.profileImage || 'https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg'} alt="User Profile" />
+               <AvatarImage src={user?.profileImage || ''} alt="User Profile" />
                <AvatarFallback className="bg-[#E50914] text-white font-semibold">
                  {user?.username?.substring(0, 2).toUpperCase() || 'U'}
                </AvatarFallback>
@@ -425,9 +248,13 @@ export default function UserProfilePanel() {
             <div className="flex flex-col space-y-1">
               <div className="flex items-center gap-2">
                 <p className="text-sm font-medium leading-none text-white">{user?.username || 'Guest User'}</p>
-                {user?.role === 'admin' && (
+                {user?.role === 'admin' ? (
                   <span className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
                     <Shield size={10} /> ADMIN
+                  </span>
+                ) : user?.nameTag && (
+                  <span className="bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                    {user.nameTag}
                   </span>
                 )}
               </div>
@@ -437,32 +264,19 @@ export default function UserProfilePanel() {
         <DropdownMenuSeparator className="bg-gray-700" />
         <DropdownMenuGroup>
           {menuItems.map((item) => (
-            <DropdownMenuItem 
-              key={item.label} 
-              onClick={item.action} 
-              className="cursor-pointer h-10 focus:bg-[#2C2C2C] focus:text-white rounded-md transition-colors"
-            >
+            <DropdownMenuItem key={item.label} onClick={item.action} className="cursor-pointer h-10 focus:bg-[#2C2C2C] focus:text-white rounded-md">
               <item.icon className="mr-3 h-5 w-5 text-gray-400" />
               <span>{item.label}</span>
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
         <DropdownMenuSeparator className="bg-gray-700" />
-        <DropdownMenuItem 
-          onClick={() => router.push('/settings')} 
-          className="cursor-pointer h-10 focus:bg-[#2C2C2C] focus:text-white rounded-md transition-colors"
-        >
-          <Settings className="mr-3 h-5 w-5 text-gray-400" />
-          <span>Settings</span>
+        <DropdownMenuItem onClick={() => router.push('/help')} className="cursor-pointer h-10 focus:bg-[#2C2C2C] focus:text-white rounded-md">
+          <HelpCircle className="mr-3 h-5 w-5 text-gray-400" />
+          <span>Help</span>
         </DropdownMenuItem>
-        <DropdownMenuItem 
-          onClick={logout} 
-          className="cursor-pointer h-10 justify-between focus:bg-red-900/40 focus:text-red-400 rounded-md transition-colors"
-        >
-          <div className="flex items-center">
-            <LogOut className="mr-3 h-5 w-5" />
-            <span>Logout</span>
-          </div>
+        <DropdownMenuItem onClick={logout} className="cursor-pointer h-10 justify-between focus:bg-red-900/40 focus:text-red-400 rounded-md">
+          <div className="flex items-center"><LogOut className="mr-3 h-5 w-5" /><span>Logout</span></div>
           <ChevronRight className="h-5 w-5" />
         </DropdownMenuItem>
       </DropdownMenuContent>

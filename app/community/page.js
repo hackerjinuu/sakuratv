@@ -1,331 +1,355 @@
-'use client';
-import React, { useState, useEffect } from 'react';
+"use client";
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
-import {
-    Crown, Shield, Star, Award, TrendingUp, User, Settings,
-    LogOut, Loader2, BarChart, MessageSquare, Users, Activity,
-    Heart, Bookmark, Eye, ChevronRight, Search, AlertTriangle
-} from 'lucide-react';
-// Import the shared apiRequest function from the store
-import { useProfileStore, apiRequest } from '@/lib/profileStore';
-import Login from '../login/page';
+import Image from 'next/image'; // Import the Next.js Image component
+import { Clock, Heart, Calendar, Megaphone, Search, Star, Menu, X } from 'lucide-react';
+import Header from '@/components/Header'; // Import the shared Header
 
-// --- UI Components ---
-
-// Corrected Header Component to match the home page layout
-const Header = () => {
-  return (
-    <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
-        <div className="flex items-center gap-8">
-          <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors">
-            sakuraTV
-          </Link>
-          {/* Main navigation links */}
-          <nav className="hidden md:flex items-center gap-6">
-            <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
-            <Link href="/Search" className="text-gray-300 hover:text-white transition-colors">Browse</Link>
-            <Link href="/my-profile" className="text-gray-300 hover:text-white transition-colors">Profile</Link>
-          </nav>
-        </div>
-
-        {/* Action links/icons on the right */}
-        <div className="flex items-center gap-4">
-          {/* Active "Community" link with the correct styling */}
-          <Link href="/community" className="text-[#E50914] font-medium">
-            Community
-          </Link>
-          <Link href="/Search" className="text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
-            <Search className="w-5 h-5" />
-          </Link>
-          <Login />
-        </div>
+const NewsArticleCard = ({ article }) => (
+  <div className="bg-[#18181B] rounded-lg overflow-hidden shadow-lg hover:shadow-red-500/20 transition-shadow duration-300 group border border-gray-800">
+    <div className="overflow-hidden relative h-48">
+        {/* Replaced <img> with <Image> for optimization */}
+        <Image 
+          src={article.imageUrl} 
+          alt={article.title} 
+          layout="fill" 
+          objectFit="cover" 
+          className="group-hover:scale-105 transition-transform duration-300" 
+        />
+    </div>
+    <div className="p-5">
+      <p className="text-[#E50914] text-sm font-semibold mb-2">{article.category}</p>
+      <h3 className="text-lg font-bold text-gray-100 mb-3 group-hover:text-[#E50914] transition-colors duration-300">{article.title}</h3>
+      <div className="flex items-center text-xs text-gray-400">
+        <Clock className="h-4 w-4 mr-1.5" />
+        <span>{new Date(article.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
       </div>
-    </header>
-  );
-};
-
-const RewardBadge = ({ title, icon, requirement, isCompleted = false, progress = 0, index, totalMilestones }) => (
-    <div className="flex flex-col items-center text-center relative">
-        {index < totalMilestones - 1 && (
-            <div className="absolute top-8 left-1/2 w-full h-0.5 bg-gray-600 z-0">
-                <div
-                    className="h-full bg-gradient-to-r from-red-600 to-red-500 transition-all duration-500"
-                    style={{ width: isCompleted ? '100%' : `${progress}%` }}
-                ></div>
-            </div>
-        )}
-        <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-2 border-2 transition-all duration-300 relative z-10 ${
-            isCompleted
-                ? 'bg-red-600 border-red-500 text-white shadow-lg shadow-red-500/50'
-                : progress > 0
-                    ? 'bg-red-700 border-red-600 text-white shadow-md shadow-red-600/30'
-                    : 'bg-gray-800 border-gray-600 text-gray-400'
-        }`}>
-            <span className="text-2xl">{icon}</span>
-            {isCompleted && (
-                <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-black flex items-center justify-center">
-                    <span className="text-xs">✓</span>
-                </div>
-            )}
-        </div>
-        <p className="text-sm font-medium text-white mb-1">{title}</p>
-        <div className="text-xs text-gray-400">
-            <span>{requirement}</span>
-        </div>
-        {isCompleted && (
-            <div className="mt-1 px-2 py-0.5 bg-green-900/50 text-green-300 text-xs rounded-full border border-green-600/50">
-                Achieved!
-            </div>
-        )}
     </div>
+  </div>
 );
 
-const ActivityItem = ({ activity }) => (
-    <div className="flex items-start gap-3 p-4 bg-black/40 rounded-2xl border border-red-900/30 hover:border-red-800/50 transition-colors">
-        <MessageSquare className="w-5 h-5 text-red-400 mt-1 flex-shrink-0" />
-        <div className="flex-1 min-w-0">
-            <p className="text-sm text-gray-400 mb-2">
-                <Link href={`/my-profile`} className="text-white font-semibold hover:text-red-400 transition-colors">{activity.userId?.username || 'A user'}</Link> commented on <Link href={`/anime-detail?id=${activity.animeId?._id}`} className="text-white font-semibold hover:text-red-400 transition-colors">{activity.animeId?.title || 'an anime'}</Link>
-            </p>
-            <div className="text-sm text-gray-200 p-3 bg-black/30 border-l-2 border-red-500 rounded-r-lg italic">
-                &quot;{activity.content}&quot;
-            </div>
-            <p className="text-xs text-gray-500 mt-2">
-                {new Date(activity.createdAt).toLocaleString()}
-            </p>
-        </div>
-    </div>
+const SidebarWidget = ({ title, children, icon }) => (
+  <div className="bg-[#18181B] p-5 rounded-lg shadow-md mb-6 border border-gray-800">
+    <h3 className="text-xl font-bold text-gray-100 border-b-2 border-gray-800 pb-3 mb-4 flex items-center">
+      {icon}
+      {title}
+    </h3>
+    {children}
+  </div>
 );
 
-
-// --- Main Page Component ---
-
-const CommunityProfilePage = () => {
-    const { user: storeUser, isLoggedIn, favorites, watchlist } = useProfileStore();
-    const [profileData, setProfileData] = useState(null);
-    const [activities, setActivities] = useState([]);
-    const [watchlistDetails, setWatchlistDetails] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState(null);
+const AnimeTooltip = ({ activeAnime, isMobileView, onClose }) => {
+    const tooltipRef = useRef(null);
 
     useEffect(() => {
-        if (!isLoggedIn || !storeUser?.id) {
-            setIsLoading(false);
+        if (!isMobileView || !activeAnime) {
             return;
         }
-
-        const fetchData = async () => {
-            setIsLoading(true);
-            setError(null);
-            try {
-                // Fetch REAL data using the shared apiRequest function.
-                const [profileResult, activityResult, watchlistResult] = await Promise.all([
-                    apiRequest(`/user/${storeUser.id}/milestone-progress`),
-                    apiRequest(`/community/activity`), // CORRECTED: Fetching global community activity
-                    apiRequest('/user/watchlist')
-                ]);
-
-                // Update the component's state with the real data from the API
-                setProfileData(profileResult);
-                setActivities(activityResult.activity || []);
-                setWatchlistDetails(watchlistResult.watchlist || []);
-
-            } catch (err) {
-                console.error("Error fetching community page data:", err);
-                setError(err.message || "An unexpected error occurred while loading the profile.");
-            } finally {
-                setIsLoading(false);
+        const listener = (event) => {
+            if (tooltipRef.current && !tooltipRef.current.contains(event.target)) {
+                onClose();
             }
         };
+        const timerId = setTimeout(() => {
+            document.addEventListener('mousedown', listener);
+            document.addEventListener('touchstart', listener);
+        }, 0);
 
-        fetchData();
-    }, [isLoggedIn, storeUser?.id]);
+        return () => {
+            clearTimeout(timerId);
+            document.removeEventListener('mousedown', listener);
+            document.removeEventListener('touchstart', listener);
+        };
+    }, [isMobileView, onClose, activeAnime]);
 
-    // Loading State
-    if (isLoading) {
-        return (
-            <div className="min-h-screen bg-black flex items-center justify-center">
-                <Loader2 className="w-16 h-16 text-red-500 animate-spin" />
-            </div>
-        );
+    if (!activeAnime) {
+        return null;
     }
 
-    // Not Logged In State
-    if (!isLoggedIn) {
-        return (
-            <div className="min-h-screen bg-black text-white">
-                <Header />
-                <div className="container mx-auto text-center py-20">
-                    <h1 className="text-4xl font-bold mb-4">Join the Community</h1>
-                    <p className="text-gray-400 mb-8">Log in to view your profile and track your progress.</p>
-                    <div className="flex justify-center">
-                       <Login />
-                    </div>
-                </div>
-            </div>
-        );
+    const { anime, rect } = activeAnime;
+
+    const style = {};
+    let animationName = '';
+    let arrowClasses = '';
+
+    if (isMobileView) {
+        animationName = 'slideInUp';
+    } else {
+        const tooltipWidth = 340;
+        const viewportPadding = 20;
+        const showOnRight = window.innerWidth - rect.right - viewportPadding > tooltipWidth;
+        
+        style.top = `${rect.top + rect.height / 2}px`;
+        style.width = `${tooltipWidth}px`;
+        style.transform = 'translateY(-50%)';
+        
+        if (showOnRight) {
+            style.left = `${rect.right + 12}px`;
+            animationName = 'fadeInRight';
+            arrowClasses = 'absolute left-[-5px] top-1/2 -translate-y-1/2 rotate-45 border-b border-l';
+        } else {
+            style.left = `${rect.left - tooltipWidth - 12}px`;
+            animationName = 'fadeInLeft';
+            arrowClasses = 'absolute right-[-5px] top-1/2 -translate-y-1/2 rotate-45 border-t border-r';
+        }
     }
-
-    // Error State
-    if (error || !profileData) {
-        return (
-            <div className="min-h-screen bg-black text-white">
-                <Header />
-                <div className="flex items-center justify-center text-center h-[calc(100vh-4rem)]">
-                    <div>
-                        <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-                        <h2 className="text-2xl font-bold mb-2">Failed to Load Profile</h2>
-                        <p className="text-gray-400 max-w-md">{error || 'An unknown error occurred.'}</p>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    const { user, milestones, earnedBadges, nextMilestone, progressToNext } = profileData;
-
-    const stats = [
-        { icon: MessageSquare, label: 'Comments', value: user.totalComments || 0, color: 'blue' },
-        { icon: MessageSquare, label: 'Replies', value: user.totalReplies || 0, color: 'green' },
-        { icon: Heart, label: 'Favorites', value: favorites.length, color: 'red' },
-        { icon: Bookmark, label: 'Watchlist', value: watchlist.length, color: 'purple' }
-    ];
-
-    const userInitial = storeUser.username ? storeUser.username[0].toUpperCase() : 'U';
 
     return (
-        <div className="min-h-screen bg-black text-white overflow-x-hidden">
-            <Header />
-            <div className="relative">
-                <div className="relative min-h-screen">
-                    {/* Background Image and Overlays */}
-                    <div
-                        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-                        style={{
-                            backgroundImage: `url(${storeUser.profileImage || `https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg`})`
-                        }}
-                    >
-                        <div className="absolute inset-0 bg-black/85"></div>
-                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent"></div>
-                        <div className="absolute inset-0 bg-gradient-radial from-red-900/20 via-transparent to-black/60"></div>
-                    </div>
-
-                    <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-                        {/* Profile Header Section */}
-                        <div className="text-center mb-16">
-                            <h1 className="text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-white via-red-200 to-white bg-clip-text text-transparent">
-                                Hi! I&apos;m<br />
-                                <span className="text-red-400">{user.username}</span>
-                            </h1>
-                            <div className="flex justify-center items-center gap-16 mb-12">
-                                <div className="text-center">
-                                    <div className="relative mb-6">
-                                        <Image
-                                            src={storeUser.profileImage || `https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg`}
-                                            alt={user.username || 'User profile picture'}
-                                            width={80}
-                                            height={80}
-                                            className="w-20 h-20 rounded-full border-3 border-red-600/50 object-cover mx-auto shadow-xl shadow-red-900/50"
-                                        />
-                                    </div>
-                                    <p className="text-white font-semibold text-lg mb-2">{user.username}</p>
-                                    {/* UPDATED: Special badge for admins */}
-                                    {storeUser?.role === 'admin' ? (
-                                        <div className="inline-flex items-center gap-1 bg-red-600/80 text-white px-2 py-0.5 rounded-full text-xs font-bold mb-1">
-                                            <Shield size={12} />
-                                            <span>ADMIN</span>
-                                        </div>
-                                    ) : user.nameTag && (
-                                        <p className="text-red-300 text-sm mb-1">{user.nameTag}</p>
-                                    )}
-                                    <p className="text-gray-300 text-sm">XP: <span className="font-semibold">{user.xp}</span></p>
-                                    <p className="text-gray-500 text-xs mt-2">Joined: {new Date(user.joinedDate).toLocaleDateString()}</p>
-                                </div>
-                            </div>
-
-                            {/* Milestones/Badges Section */}
-                            <div className="mb-16">
-                                <div className="flex justify-center items-center space-x-4 sm:space-x-8 max-w-4xl mx-auto overflow-x-auto pb-4">
-                                    {milestones.map((milestone, index) => (
-                                        <RewardBadge
-                                            key={milestone.name}
-                                            title={milestone.name}
-                                            icon={milestone.icon}
-                                            requirement={milestone.requirement}
-                                            isCompleted={earnedBadges.includes(milestone.name)}
-                                            progress={nextMilestone?.name === milestone.name ? progressToNext : 0}
-                                            index={index}
-                                            totalMilestones={milestones.length}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Stats Section */}
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 mb-12 max-w-3xl mx-auto">
-                                {stats.map(({ icon: Icon, label, value, color }) => (
-                                    <div key={label} className={`text-center p-4 sm:p-6 bg-black/40 rounded-2xl border border-red-900/30 backdrop-blur-sm hover:bg-black/60 transition-all duration-300`}>
-                                        <Icon className={`w-6 h-6 sm:w-8 sm:h-8 text-${color}-400 mx-auto mb-3`} />
-                                        <p className="text-xl sm:text-2xl font-bold text-white mb-1">{value}</p>
-                                        <p className="text-xs sm:text-sm text-gray-400">{label}</p>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Main Content Grid */}
-                        <div className="grid lg:grid-cols-3 gap-12">
-                            {/* Watchlist Section */}
-                            <div className="lg:col-span-2">
-                                <h2 className="text-3xl font-bold text-white mb-8">Watch List</h2>
-                                <div className="bg-black/50 rounded-3xl p-6 sm:p-8 border border-red-900/30 min-h-[300px] backdrop-blur-sm">
-                                    {watchlistDetails.length > 0 ? (
-                                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                                            {watchlistDetails.slice(0, 8).map(item => (
-                                                <Link href={`/anime-detail?id=${item.animeId?._id}`} key={item.animeId?._id} className="group">
-                                                    <Image
-                                                        src={item.animeId?.image_url || 'https://pub-7d8e69bbfabf406e86f8395cb88ece9e.r2.dev/869510ab-8dfd-45ce-8ad5-b9a3c68a7847.jpeg'}
-                                                        alt={item.animeId?.title || 'Anime poster'}
-                                                        width={200}
-                                                        height={300}
-                                                        className="w-full aspect-[2/3] object-cover rounded-lg border-2 border-transparent group-hover:border-red-500 transition-all duration-300"
-                                                    />
-                                                    <p className="text-xs text-center mt-2 text-gray-300 group-hover:text-white truncate">{item.animeId?.title}</p>
-                                                </Link>
-                                            ))}
-                                        </div>
-                                    ) : (
-                                        <div className="flex items-center justify-center h-full">
-                                            <p className="text-gray-400 text-xl">Watch List is empty.</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Activities Section */}
-                            <div className="lg:col-span-1">
-                                <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
-                                    <Activity className="text-red-400" />
-                                    Latest Activities
-                                </h2>
-                                <div className="space-y-4">
-                                    {activities.length > 0 ? (
-                                        activities.slice(0, 5).map(activity => <ActivityItem key={activity._id} activity={activity} />)
-                                    ) : (
-                                        <div className="flex items-center justify-center p-6 bg-black/40 rounded-2xl border border-red-900/30">
-                                            <p className="text-gray-400">No recent activity.</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+        <>
+            {isMobileView && <div className="fixed inset-0 bg-black/60 z-40" onClick={onClose} />}
+            <div
+                ref={tooltipRef}
+                className={isMobileView 
+                    ? 'fixed bottom-4 left-0 right-0 mx-auto w-[90vw] max-w-md z-50 bg-[#1f1f23] p-5 rounded-lg shadow-2xl border border-gray-700/50'
+                    : 'fixed z-50 bg-[#1f1f23] p-4 rounded-lg shadow-2xl border border-gray-700/50'
+                }
+                style={isMobileView ? { animation: `${animationName} 0.3s ease-out forwards` } : { ...style, animation: `${animationName} 0.2s ease-out forwards` }}
+            >
+                <h4 className="font-bold text-gray-100 leading-tight mb-2 text-base">{anime.title}</h4>
+                <p 
+                  className={`text-xs text-gray-300 mb-3 leading-relaxed ${isMobileView ? 'max-h-24 overflow-y-auto pr-2' : ''}`}
+                  style={{ wordBreak: 'break-word' }}
+                >
+                    {anime.synopsis || 'No synopsis available.'}
+                </p>
+                <div className="text-xs space-y-1 border-t border-gray-700 pt-3 mt-3">
+                    <p><span className="font-semibold text-gray-400">Source:</span> <span className="text-gray-200">{anime.source}</span></p>
+                    <p><span className="font-semibold text-gray-400">Genres:</span> <span className="text-gray-200">{anime.genres}</span></p>
                 </div>
+                {!isMobileView && (
+                    <div className={`w-3 h-3 bg-[#1f1f23] border-gray-700/50 transform ${arrowClasses}`}></div>
+                )}
             </div>
-        </div>
+        </>
     );
 };
 
-export default CommunityProfilePage;
+// Helper function to format date
+const formatDate = (dateString) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+    });
+};
+
+// --- Main Page Component ---
+export default function AnimeNewsPage() {
+    const [mainArticle, setMainArticle] = useState(null);
+    const [articles, setArticles] = useState([]);
+    const [topComment, setTopComment] = useState(null);
+    const [upcomingAnime, setUpcomingAnime] = useState([]);
+    const [siteUpdates, setSiteUpdates] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [activeAnime, setActiveAnime] = useState(null);
+    const [isMobileView, setIsMobileView] = useState(false);
+    
+    const usePrevious = (value) => {
+        const ref = useRef();
+        useEffect(() => {
+            ref.current = value;
+        });
+        return ref.current;
+    };
+    const prevIsMobileView = usePrevious(isMobileView);
+
+    useEffect(() => {
+        const checkDevice = () => {
+            setIsMobileView(window.innerWidth < 1024);
+        };
+        checkDevice();
+        window.addEventListener('resize', checkDevice);
+        return () => window.removeEventListener('resize', checkDevice);
+    }, []);
+
+    useEffect(() => {
+        if (prevIsMobileView && !isMobileView && activeAnime) {
+            setActiveAnime(null);
+        }
+    }, [isMobileView, prevIsMobileView, activeAnime]);
+
+    // --- UPDATED: Fetch all community data with one call ---
+    useEffect(() => {
+        const fetchCommunityData = async () => {
+            try {
+                setLoading(true);
+                const response = await fetch('https://sakuratv-backend.onrender.com/api/community/dashboard');
+                const data = await response.json();
+
+                if (data.success) {
+                    setMainArticle(data.news.mainArticle);
+                    setArticles(data.news.articles);
+                    setTopComment(data.topComment);
+                    setUpcomingAnime(data.upcomingAnime);
+                    setSiteUpdates(data.siteUpdates);
+                } else {
+                    throw new Error(data.message || "Failed to fetch community dashboard data");
+                }
+
+            } catch (error) {
+                console.error("Failed to fetch community data:", error);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchCommunityData();
+    }, []);
+    
+    const handleMouseEnter = useCallback((e, anime) => {
+        if (isMobileView) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        setActiveAnime({ anime, rect });
+    }, [isMobileView]);
+    
+    const handleClick = useCallback((e, anime) => {
+        if (!isMobileView) return;
+        if (activeAnime && activeAnime.anime._id === anime._id) {
+            setActiveAnime(null);
+        } else {
+            const rect = e.currentTarget.getBoundingClientRect();
+            setActiveAnime({ anime, rect });
+        }
+    }, [isMobileView, activeAnime]);
+
+    const handleMouseLeave = useCallback(() => {
+        if (!isMobileView) {
+            setActiveAnime(null);
+        }
+    }, [isMobileView]);
+
+    const closeTooltip = useCallback(() => {
+      setActiveAnime(null);
+    }, []);
+
+  return (
+    <div className="bg-[#0B0B0B] text-gray-300 font-sans min-h-screen">
+       <style jsx global>{`
+            @keyframes fadeInRight {
+                from { opacity: 0; transform: translateY(-50%) translateX(-10px); }
+                to { opacity: 1; transform: translateY(-50%) translateX(0); }
+            }
+            @keyframes fadeInLeft {
+                from { opacity: 0; transform: translateY(-50%) translateX(10px); }
+                to { opacity: 1; transform: translateY(-50%) translateX(0); }
+            }
+            @keyframes slideInUp {
+                from { opacity: 0; transform: translateY(100px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+        `}</style>
+      
+      <Header />
+
+      {/* Main Content */}
+      <main className="container mx-auto px-6 py-8">
+        {loading ? (
+             <div className="text-center text-2xl font-bold py-20">Loading Community News...</div>
+        ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <div className="lg:col-span-8">
+                <h1 className="text-3xl md:text-4xl font-bold text-white mb-6">Latest Buzz</h1>
+                
+                {mainArticle ? (
+                    <div className="relative rounded-lg overflow-hidden mb-8 shadow-2xl group h-96">
+                        {/* Replaced <img> with <Image> for optimization */}
+                        <Image src={mainArticle.imageUrl} alt={mainArticle.title} layout="fill" objectFit="cover" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent"></div>
+                        <div className="absolute bottom-0 left-0 p-6 md:p-8">
+                            <p className="text-[#E50914] text-md font-semibold mb-2">{mainArticle.category}</p>
+                            <h2 className="text-2xl md:text-3xl font-bold text-white mb-3 group-hover:underline">{mainArticle.title}</h2>
+                            <p className="text-gray-300 hidden md:block mb-4 max-w-2xl">{mainArticle.summary}</p>
+                            <div className="text-sm text-gray-400">
+                            By <span className="font-semibold text-gray-200">{mainArticle.authorName}</span> &bull; {new Date(mainArticle.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
+                            </div>
+                        </div>
+                    </div>
+                ) : <div className="h-96 bg-[#18181B] rounded-lg flex items-center justify-center mb-8">No featured article available.</div> }
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {articles.map((article) => (
+                    <NewsArticleCard key={article._id} article={article} />
+                ))}
+                </div>
+            </div>
+
+            <div className="lg:col-span-4">
+                <h2 className="text-3xl font-bold text-white mb-6">Community Hub</h2>
+                
+                <SidebarWidget title="Top Comment" icon={<Heart className="h-5 w-5 text-red-500 mr-2" />}>
+                {topComment ? (
+                    <div>
+                        <div className="flex">
+                            {/* Replaced <img> with <Image> for optimization */}
+                            <Image src={topComment.avatarUrl || 'https://placehold.co/100x100/4a4a88/ffffff?text=U'} alt="User Avatar" width={48} height={48} className="rounded-full mr-4 mt-1" />
+                            <div>
+                                <p className="text-sm text-gray-400 mb-2">
+                                    <span className="font-bold text-[#E50914]">{topComment.user}</span> on <a href="#" className="underline hover:text-white">{`"${topComment.article}"`}</a>
+                                </p>
+                                {/* Fixed unescaped quotes */}
+                                <p className="text-gray-200 italic">{`"${topComment.comment}"`}</p>
+                            </div>
+                        </div>
+                        <div className="flex justify-between items-center mt-3">
+                           <p className="text-xs text-gray-500">{formatDate(topComment.createdAt)}</p>
+                           <p className="text-sm font-bold text-red-500">{topComment.likes} Likes</p>
+                        </div>
+                    </div>
+                ) : <p>No top comment yet!</p>}
+                </SidebarWidget>
+
+                <SidebarWidget title="Upcoming Anime" icon={<Calendar className="h-5 w-5 mr-2 text-[#E50914]" />}>
+                    <div className="space-y-1">
+                        {upcomingAnime.map((anime) => (
+                            <div
+                                key={anime._id}
+                                onMouseEnter={(e) => handleMouseEnter(e, anime)}
+                                onMouseLeave={handleMouseLeave}
+                                onClick={(e) => handleClick(e, anime)}
+                            >
+                                <div className="flex items-start space-x-3 p-2 rounded-lg hover:bg-gray-700/30 transition-colors cursor-pointer">
+                                    {/* Replaced <img> with <Image> for optimization */}
+                                    <Image src={anime.imageUrl} alt={anime.title} width={64} height={96} className="object-cover rounded-md flex-shrink-0 bg-gray-700" />
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-gray-100 leading-tight mb-1 line-clamp-2">{anime.title}</h4>
+                                        {anime.studio && <p className="text-sm text-gray-400 mb-1">{anime.studio}</p>}
+                                        <p className="text-xs bg-gray-700/80 text-gray-200 font-semibold py-1 px-2 rounded-full inline-block mt-1">{anime.releaseDate}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                        {upcomingAnime.length === 0 && <p className="text-gray-400">No upcoming anime news posted yet.</p>}
+                    </div>
+                </SidebarWidget>
+                
+                <SidebarWidget title="Site Updates" icon={<Megaphone className="h-6 w-6 mr-3 text-[#E50914]" />}>
+                    <ul className="space-y-4">
+                        {siteUpdates.map((update) => (
+                            <li key={update._id} className="border-l-2 border-[#E50914] pl-3">
+                                <p className="font-semibold text-[#E50914]">{update.version} - <span className="text-gray-400 text-xs font-normal">{new Date(update.date).toLocaleDateString()}</span></p>
+                                <p className="text-gray-300 text-sm">{update.change}</p>
+                            </li>
+                        ))}
+                    </ul>
+                </SidebarWidget>
+
+            </div>
+            </div>
+        )}
+      </main>
+      
+      <AnimeTooltip activeAnime={activeAnime} isMobileView={isMobileView} onClose={closeTooltip} />
+
+      <footer className="bg-[#18181B] mt-12 border-t border-gray-800">
+        <div className="container mx-auto px-6 py-6 text-center text-gray-400 text-sm">
+          <p>&copy; {new Date().getFullYear()} sakuraTV. All Rights Reserved.</p>
+          <p className="mt-1">Created for the best anime community.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
