@@ -15,7 +15,7 @@ import { getAuthToken } from '@/lib/profileStore';
 
 // API Service Layer for backend integration with enhanced error handling and retries
 class ApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
   static async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint}`;
@@ -519,7 +519,7 @@ const apiService = {
   searchAnime: async (query) => {
     if (!query) return [];
     try {
-        const response = await fetch(`https://sakuratv-backend.onrender.com/api/anime/search?q=${encodeURIComponent(query)}&limit=5`);
+        const response = await fetch(`http://localhost:3001/api/anime/search?q=${encodeURIComponent(query)}&limit=5`);
         if (!response.ok) throw new Error('Network response was not ok');
         const data = await response.json();
         return data.results || [];

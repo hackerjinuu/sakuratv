@@ -18,7 +18,7 @@ import {
   ChevronLeft, ChevronRight, Star, ThumbsUp, MoreHorizontal, Plus, Search,
   Expand, Sun, Tv, Share2, AlertCircle, Loader2, Heart, Check, X, Menu, Play, Settings, User
 } from 'lucide-react';
-import Header from '../components/Header'; // Import the shared Header
+import Header from '@/components/Header'; // Import the shared Header
 
 // --- CONFIGURATION ---
 
