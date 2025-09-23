@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useMemo, useCallback, useReducer, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useReducer, useRef, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -458,13 +458,13 @@ const MobileGenreFilters = ({ genres, filters, dispatchFilters }) => {
     );
 };
 
-function AnimeListPage() {
+// This component contains the original page logic that uses `useSearchParams`
+function SearchPageContent() {
   const [animeList, setAnimeList] = useState([]);
   const [genres, setGenres] = useState([]);
   const [animeGenres, setAnimeGenres] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [initialLoad, setInitialLoad] = useState(true);
   const router = useRouter();
   const [selectedAnimeForMobile, setSelectedAnimeForMobile] = useState(null);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
@@ -529,7 +529,6 @@ function AnimeListPage() {
         setPagination({ currentPage: 1, totalPages: 1, totalResults: 0 });
       }
     } catch (err) { console.error('Error fetching anime:', err); } 
-    finally { setInitialLoad(false); }
   }, [request, filters, sortBy]);
 
   const fetchMeta = useCallback(async () => {
@@ -574,20 +573,6 @@ function AnimeListPage() {
     return () => { document.body.style.overflow = 'unset'; };
   }, [isMobileFilterOpen]);
 
-  if (initialLoad) {
-    return (
-      <div className="bg-[#0B0B0B] min-h-screen overflow-x-hidden">
-        <Header />
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="flex flex-col lg:flex-row gap-8">
-            <div className="w-full lg:w-80 flex-shrink-0"><div className="bg-[#18181B] rounded-xl border border-gray-700/50 p-4"><Skeleton className="h-6 w-24 mb-4" /><div className="space-y-4">{[...Array(5)].map((_, i) => <div key={i}><Skeleton className="h-4 w-20 mb-2" /><Skeleton className="h-10 w-full" /></div>)}</div></div></div>
-            <div className="flex-1"><div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-6">{[...Array(20)].map((_, i) => <SkeletonCard key={i} />)}</div></div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="bg-[#0B0B0B] min-h-screen text-gray-300 overflow-x-hidden">
       <style jsx global>{`
@@ -612,7 +597,7 @@ function AnimeListPage() {
             </div>
             <div className="block lg:hidden"><MobileGenreFilters filters={filters} dispatchFilters={dispatchFilters} genres={genres} animeGenres={animeGenres} /></div>
             {error && <ErrorMessage message={error} onRetry={() => fetchAnime(pagination.currentPage, filters.searchTerm)} />}
-            {loading && !initialLoad && <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-6">{[...Array(20)].map((_, i) => <SkeletonCard key={i} />)}</div>}
+            {loading && <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-6">{[...Array(20)].map((_, i) => <SkeletonCard key={i} />)}</div>}
             {!loading && !error && (
               <>
                 {animeList.length > 0 ? (
@@ -665,6 +650,38 @@ const ViewToggle = ({ view, setView }) => (
     <button onClick={() => setView('grid')} className={`p-2 rounded-md transition-colors ${view === 'grid' ? 'bg-[#E50914] text-white' : 'text-gray-400 hover:text-gray-200'}`} title="Grid View"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg></button>
     <button onClick={() => setView('list')} className={`p-2 rounded-md transition-colors ${view === 'list' ? 'bg-[#E50914] text-white' : 'text-gray-400 hover:text-gray-200'}`} title="List View"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" /></svg></button>
   </div>
+);
+
+// This is the loading skeleton that will be shown during the initial server render
+const SearchPageSkeleton = () => (
+    <div className="bg-[#0B0B0B] min-h-screen overflow-x-hidden">
+        <Header />
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="flex flex-col lg:flex-row gap-8">
+                <div className="w-full lg:w-80 flex-shrink-0">
+                    <div className="bg-[#18181B] rounded-xl border border-gray-700/50 p-4">
+                        <Skeleton className="h-6 w-24 mb-4" />
+                        <div className="space-y-4">
+                            {[...Array(5)].map((_, i) => <div key={i}><Skeleton className="h-4 w-20 mb-2" /><Skeleton className="h-10 w-full" /></div>)}
+                        </div>
+                    </div>
+                </div>
+                <div className="flex-1">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+                        {[...Array(20)].map((_, i) => <SkeletonCard key={i} />)}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+);
+
+// This new component is the page's entry point.
+// It wraps the client component in a Suspense boundary.
+const AnimeListPage = () => (
+    <Suspense fallback={<SearchPageSkeleton />}>
+        <SearchPageContent />
+    </Suspense>
 );
 
 export default AnimeListPage;
