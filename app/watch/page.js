@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -771,7 +771,7 @@ RecommendedSection.displayName = 'RecommendedSection';
 
 
 // --- Main Page Component ---
-const AnimeStreamingPage = () => {
+const WatchContent = () => {
   const [animeDetails, setAnimeDetails] = useState(null);
   const [recommendedAnime, setRecommendedAnime] = useState([]);
   const [selectedEpisode, setSelectedEpisode] = useState(1);
@@ -943,6 +943,19 @@ const AnimeStreamingPage = () => {
       )}
     </>
   );
+};
+
+const AnimeStreamingPage = () => {
+    return (
+        <Suspense fallback={
+            <div className="min-h-screen bg-[#0B0B0B] text-gray-300">
+                <Header />
+                <PageSkeletonLoader />
+            </div>
+        }>
+            <WatchContent />
+        </Suspense>
+    );
 };
 
 export default AnimeStreamingPage;
