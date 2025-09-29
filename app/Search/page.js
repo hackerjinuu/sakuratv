@@ -6,9 +6,10 @@ import Link from 'next/link';
 import { Star, Play, Plus, Search, Menu, X, Share2, Bookmark, Heart, AlertCircle } from 'lucide-react';
 import Header from '@/components/Header'; // Import the shared Header
 import { useSearchParams, useRouter } from 'next/navigation'; // Import useSearchParams and useRouter
+import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents';
 
 // --- API Service for backend communication ---
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
 const apiService = {
   request: async (endpoint, options = {}) => {
@@ -260,8 +261,8 @@ const Toast = ({ message, type = 'info', onDismiss }) => {
 
   return (
     <div className={`fixed bottom-5 right-5 flex items-center gap-3 p-4 rounded-lg shadow-2xl text-white z-[200] border-l-4 transition-all duration-300 animate-slide-up-fade ${typeClasses[type]}`}>
-       {type === 'error' && <AlertCircle className="w-5 h-5" />}
-       <span>{message}</span>
+      {type === 'error' && <AlertCircle className="w-5 h-5" />}
+      <span>{message}</span>
     </div>
   );
 };
@@ -270,13 +271,6 @@ const LoadingSpinner = ({ size = 'md' }) => {
   const sizeClasses = { sm: 'w-4 h-4', md: 'w-8 h-8', lg: 'w-12 h-12' };
   return <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-[#E50914] ${sizeClasses[size]}`} role="status" aria-label="loading" />;
 };
-
-const ErrorMessage = ({ message, onRetry }) => (
-  <div className="bg-red-900/20 border border-red-500/50 rounded-lg p-4 text-center" role="alert" aria-live="assertive">
-    <p className="text-red-400 mb-2">{message}</p>
-    {onRetry && <button onClick={onRetry} className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-md text-white text-sm transition-colors">Retry</button>}
-  </div>
-);
 
 const Skeleton = ({ className }) => <div className={`animate-pulse rounded-md bg-gray-700/50 ${className}`} />;
 
@@ -451,7 +445,7 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow }) => {
 const MobileGenreFilters = ({ genres, filters, dispatchFilters }) => {
     return (
         <div className="bg-[#18181B] rounded-xl border border-gray-700/50 p-4 mb-6">
-             <FilterSection title="Genres">
+            <FilterSection title="Genres">
                 <div className="space-y-3"><div className="flex flex-wrap gap-2">{genres.slice(0, 20).map(({ name }) => <GenreTag key={name} genre={name} isSelected={filters.genres.includes(name)} onClick={() => dispatchFilters({ type: 'TOGGLE_GENRE', payload: name })} />)}</div>{genres.length > 20 && <details className="group"><summary className="cursor-pointer text-[#E50914] hover:text-red-400 text-sm">Show all genres ({genres.length - 20} more)</summary><div className="flex flex-wrap gap-2 mt-3">{genres.slice(20).map(({ name }) => <GenreTag key={name} genre={name} isSelected={filters.genres.includes(name)} onClick={() => dispatchFilters({ type: 'TOGGLE_GENRE', payload: name })} />)}</div></details>}</div>
             </FilterSection>
         </div>
@@ -596,21 +590,27 @@ function SearchPageContent() {
               <div className="flex items-center gap-2 self-stretch w-full sm:w-auto"><button onClick={() => setIsMobileFilterOpen(true)} className="lg:hidden flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2 bg-gray-800/50 border border-gray-600 rounded-lg text-sm font-medium text-gray-300 hover:bg-gray-700/50 relative" aria-label="Open filters"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18M7 12h10M11 20h2" /></svg><span>Filters</span>{activeFiltersCount > 0 && <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#E50914] text-xs font-bold text-white">{activeFiltersCount}</span>}</button><div className="hidden sm:flex items-center gap-2"><span className="text-sm text-gray-400 hidden sm:block">Sort by:</span><div className="flex flex-wrap gap-2"><SortOption value="trending" label="Trending" currentSort={sortBy} onSortChange={setSortBy} /><SortOption value="popularity" label="Popular" currentSort={sortBy} onSortChange={setSortBy} /><SortOption value="score" label="Top Rated" currentSort={sortBy} onSortChange={setSortBy} /><SortOption value="latest" label="Latest" currentSort={sortBy} onSortChange={setSortBy} /></div></div><ViewToggle view={view} setView={setView} /></div>
             </div>
             <div className="block lg:hidden"><MobileGenreFilters filters={filters} dispatchFilters={dispatchFilters} genres={genres} animeGenres={animeGenres} /></div>
-            {error && <ErrorMessage message={error} onRetry={() => fetchAnime(pagination.currentPage, filters.searchTerm)} />}
+            {error && <div className="py-8"><ErrorComponent message={error} onRetry={() => fetchAnime(pagination.currentPage, filters.searchTerm)} /></div>}
             {loading && <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-6">{[...Array(20)].map((_, i) => <SkeletonCard key={i} />)}</div>}
             {!loading && !error && (
               <>
                 {animeList.length > 0 ? (
                   <><div className={`grid gap-6 ${view === 'grid' ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5' : 'grid-cols-1 md:grid-cols-2'}`}>{animeList.map(anime => <AnimeCard key={anime._id} anime={anime} onAnimeClick={handleAnimeClick} isFavorited={favorites.includes(anime._id)} isWatchlisted={watchlist.includes(anime._id)} onToggleFavorite={toggleFavorites} onToggleWatchlist={toggleWatchlist} />)}</div><Pagination currentPage={pagination.currentPage} totalPages={pagination.totalPages} totalResults={pagination.totalResults} onPageChange={handlePageChange} /></>
                 ) : (
-                  <div className="text-center py-16 bg-[#18181B] rounded-xl border border-gray-700/50"><div className="max-w-md mx-auto"><svg className="w-16 h-16 text-gray-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg><h3 className="text-xl font-semibold text-white mb-2">No Anime Found</h3><p className="text-gray-400 mb-4">We couldn&apos;t find any anime matching your criteria.</p><button onClick={() => dispatchFilters({ type: 'CLEAR_FILTERS' })} className="mt-6 px-8 py-4 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-all transform hover:scale-105 font-semibold text-lg">Clear All Filters</button></div></div>
+                  <div className="py-8">
+                    <NotFoundComponent 
+                      title="No Anime Found"
+                      message="We couldn't find any anime matching your criteria."
+                      actionText="Clear All Filters"
+                      onAction={() => dispatchFilters({ type: 'CLEAR_FILTERS' })}
+                    />
+                  </div>
                 )}
               </>
             )}
           </main>
         </div>
       </div>
-      <footer className="bg-[#18181B] border-t border-gray-800 mt-16"><div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12"><div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-8"><div><h3 className="text-xl font-bold text-[#E50914] mb-4">sakuraTV</h3><p className="text-gray-400 text-sm">Your ultimate destination for anime.</p></div><div><h4 className="font-semibold text-white mb-3">Browse</h4><ul className="space-y-2 text-sm text-gray-400"><li><Link href="/Search" className="hover:text-white">All Anime</Link></li><li><Link href="/Search?type=Movie" className="hover:text-white">Movies</Link></li><li><Link href="/Search?status=Currently Airing" className="hover:text-white">Airing</Link></li></ul></div><div><h4 className="font-semibold text-white mb-3">Community</h4><ul className="space-y-2 text-sm text-gray-400"><li><Link href="/forum" className="hover:text-white">Forum</Link></li><li><Link href="/reviews" className="hover:text-white">Reviews</Link></li><li><Link href="/news" className="hover:text-white">News</Link></li></ul></div><div><h4 className="font-semibold text-white mb-3">Support</h4><ul className="space-y-2 text-sm text-gray-400"><li><Link href="/help" className="hover:text-white">Help Center</Link></li><li><Link href="/contact" className="hover:text-white">Contact Us</Link></li><li><Link href="/feedback" className="hover:text-white">Feedback</Link></li></ul></div></div><div className="border-t border-gray-800 mt-8 pt-8 text-center"><p className="text-gray-500 text-sm">© 2025 sakuraTV. All rights reserved.</p></div></div></footer>
       {selectedAnimeForMobile && <MobileAnimePopup anime={selectedAnimeForMobile} onClose={() => setSelectedAnimeForMobile(null)} onWatchNow={() => { if (selectedAnimeForMobile?._id) router.push(`/anime-detail?id=${selectedAnimeForMobile._id}`); setSelectedAnimeForMobile(null); }} />}
     </div>
   );
@@ -638,7 +638,7 @@ const FilterSidebar = ({ filters, dispatchFilters, genres, animeGenres, onSearch
         <div ref={sidebarRef} className={`absolute top-0 left-0 h-full w-full max-w-sm bg-[#18181B] border-r border-gray-700/50 flex flex-col transition-transform duration-300 ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
           <div className="p-4 border-b border-gray-700/50 flex items-center justify-between flex-shrink-0"><h2 className="font-bold text-white text-xl">Filters</h2><button onClick={() => setMobileOpen(false)} className="p-2 hover:bg-gray-700/50 rounded-full"><X className="w-5 h-5" /></button></div>
           <div className="flex-1 overflow-y-auto p-4 space-y-0 custom-scrollbar"><FilterContent /></div>
-           <div className="p-4 border-t border-gray-700/50 flex-shrink-0"><button onClick={() => setMobileOpen(false)} className="w-full px-4 py-3 bg-[#E50914] hover:bg-red-700 text-white rounded-lg font-medium">View Results</button></div>
+          <div className="p-4 border-t border-gray-700/50 flex-shrink-0"><button onClick={() => setMobileOpen(false)} className="w-full px-4 py-3 bg-[#E50914] hover:bg-red-700 text-white rounded-lg font-medium">View Results</button></div>
         </div>
       </div>
     </>
@@ -685,3 +685,4 @@ const AnimeListPage = () => (
 );
 
 export default AnimeListPage;
+

@@ -42,7 +42,7 @@ const apiService = {
   searchAnime: async (query) => {
     if (!query) return [];
     try {
-        const response = await fetch(`https://sakuratv-backend.onrender.com/api/anime/search?q=${encodeURIComponent(query)}&limit=5`);
+        const response = await fetch(`http://localhost:3001/api/anime/search?q=${encodeURIComponent(query)}&limit=5`);
         if (!response.ok) throw new Error('Network response was not ok');
         const data = await response.json();
         return data.results || [];
@@ -151,8 +151,8 @@ const Header = () => {
                     <div className="hidden md:flex items-center gap-6 flex-1">
                         <nav className="flex items-center gap-6">
                             <a href="/" className="text-gray-300 hover:text-white transition-colors">Home</a>
-                            <a href="/Search" className="text-gray-300 hover:text-white transition-colors">Browse</a>
-                            <a href="/community" className="text-[#E50914] font-medium">Community</a>
+                            <a href="/Search" className="text-gray-300 hover:text-white transition-colors">Search</a>
+                            <a href="/community" className="text-gray-300 font-medium">Community</a>
                         </nav>
                         <HeaderSearchBar />
                     </div>

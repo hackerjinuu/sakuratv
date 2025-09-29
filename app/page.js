@@ -8,12 +8,14 @@ import dynamic from 'next/dynamic';
 import {
   Play, Star, Clock, Eye, ChevronRight, ChevronLeft, Search, Filter,
   TrendingUp, Bookmark, Share2, Download, Settings, User, Bell,
-  Menu, X, Check, AlertCircle, Heart, Tv, Film, Sparkles, Clapperboard
+  Menu, X, Check, AlertCircle, Heart, Tv, Film, Sparkles, Clapperboard, RefreshCw
 } from 'lucide-react';
 import Login from "./login/page";
 import { getAuthToken } from '@/lib/profileStore';
+import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents';
 
-// API Service Layer for backend integration with enhanced error handling and retries
+// --- IMPROVEMENT: Unified API Service ---
+// All API calls are now consolidated into this single class for consistency and maintainability.
 class ApiService {
   static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
@@ -56,7 +58,6 @@ class ApiService {
     throw new Error('Max retries exceeded. Failed to fetch data.');
   }
 
-  // --- NEW: Combined endpoint for all homepage data ---
   static async getHomeDashboard() {
       return this.request('/home/dashboard');
   }
@@ -74,7 +75,6 @@ class ApiService {
     return this.request(`/anime/search?${params.toString()}`);
   }
 
-  // --- Individual list endpoints for pagination/sorting ---
   static async getList(type = 'trending', page = 1, limit = 18) {
       return this.request(`/anime/${type}?page=${page}&limit=${limit}`);
   }
@@ -156,13 +156,14 @@ const useClickOutside = (ref, handler) => {
 };
 
 // UI Components
-const Toast = ({ message, type, onDismiss }) => {
+// --- IMPROVEMENT: Enhanced Toast with ARIA support and Retry button ---
+const Toast = ({ message, type, onDismiss, onRetry }) => {
   useEffect(() => {
-    const timer = setTimeout(onDismiss, 3000);
+    const timer = setTimeout(onDismiss, 5000); // Increased duration for retriable errors
     return () => clearTimeout(timer);
   }, [onDismiss]);
 
-  const baseClasses = "fixed bottom-5 right-5 p-4 rounded-lg shadow-lg text-white z-[150] transition-all duration-300 animate-slide-up-fade";
+  const baseClasses = "fixed bottom-5 right-5 p-4 rounded-lg shadow-lg text-white z-[150] transition-all duration-300 animate-slide-up-fade flex items-center justify-between gap-4";
   const typeClasses = {
     success: 'bg-green-600',
     error: 'bg-red-600',
@@ -170,11 +171,21 @@ const Toast = ({ message, type, onDismiss }) => {
   };
 
   return (
-    <div className={`${baseClasses} ${typeClasses[type] || typeClasses.info}`}>
-      {message}
+    <div
+      className={`${baseClasses} ${typeClasses[type] || typeClasses.info}`}
+      role="alert"
+      aria-live="polite" // Makes screen readers announce the toast
+    >
+      <span>{message}</span>
+      {onRetry && type === 'error' && (
+        <button onClick={() => { onRetry(); onDismiss(); }} className="p-1 rounded-full hover:bg-white/20 transition-colors">
+          <RefreshCw className="w-4 h-4" />
+        </button>
+      )}
     </div>
   );
 };
+
 
 const LoadingSpinner = ({ size = 'md' }) => {
   const sizeClasses = {
@@ -211,7 +222,6 @@ const StarIcon = ({ className, filled = true }) => (
   </svg>
 );
 
-// Anime Hover Popup Component (For Desktop)
 const AnimeHoverPopup = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
     if (!anime) return null;
 
@@ -261,6 +271,7 @@ const AnimeHoverPopup = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onTo
                   onClick={(e) => { e.stopPropagation(); onToggleWatchlist(anime._id); }}
                   className={`p-2 rounded-lg transition-colors ${isWatchlisted ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`}
                   title={isWatchlisted ? "In Watchlist" : "Add to Watchlist"}
+                  aria-pressed={isWatchlisted} // --- IMPROVEMENT: ARIA support ---
                 >
                     <Bookmark className={`w-5 h-5 ${isWatchlisted ? 'fill-current' : ''}`} />
                 </button>
@@ -268,6 +279,7 @@ const AnimeHoverPopup = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onTo
                   onClick={(e) => { e.stopPropagation(); onToggleFavorite(anime._id); }}
                   className={`p-2 rounded-lg transition-colors ${isFavorited ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`}
                   title={isFavorited ? "Favorited" : "Add to Favorites"}
+                  aria-pressed={isFavorited} // --- IMPROVEMENT: ARIA support ---
                 >
                     <Heart className={`w-5 h-5 ${isFavorited ? 'fill-current' : ''}`} />
                 </button>
@@ -276,7 +288,6 @@ const AnimeHoverPopup = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onTo
     );
 };
 
-// --- LAZY LOADED COMPONENT ---
 const LazyAnimeHoverPopup = dynamic(() => Promise.resolve(AnimeHoverPopup), {
   loading: () => (
     <div className="w-full min-h-60 rounded-xl bg-[#1c1c1f] border border-gray-700 shadow-2xl p-4 flex flex-col">
@@ -293,8 +304,6 @@ const LazyAnimeHoverPopup = dynamic(() => Promise.resolve(AnimeHoverPopup), {
   ssr: false,
 });
 
-
-// --- Anime Card with Hover Logic for Desktop ---
 const AnimeCard = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
   const [imageError, setImageError] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -465,8 +474,6 @@ const AnimeCard = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWa
   );
 };
 
-
-// --- LAZY LOAD WRAPPER FOR ANIME CARDS ---
 const LazyAnimeCard = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
   const [isVisible, setIsVisible] = useState(false);
   const placeholderRef = useRef(null);
@@ -482,7 +489,8 @@ const LazyAnimeCard = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onTogg
         });
       },
       {
-        rootMargin: '0px 0px 200px 0px',
+        // --- PERFORMANCE: Increased rootMargin for smoother pre-loading ---
+        rootMargin: '0px 0px 400px 0px',
       }
     );
 
@@ -514,24 +522,6 @@ const LazyAnimeCard = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onTogg
   );
 };
 
-// --- API Service (for search bar) ---
-const apiService = {
-  searchAnime: async (query) => {
-    if (!query) return [];
-    try {
-        const response = await fetch(`http://localhost:3001/api/anime/search?q=${encodeURIComponent(query)}&limit=5`);
-        if (!response.ok) throw new Error('Network response was not ok');
-        const data = await response.json();
-        return data.results || [];
-    } catch (error) {
-        console.error("Search API call failed:", error);
-        return [];
-    }
-  }
-};
-
-
-// Enhanced Search Component with dropdown results
 const HeaderSearchBar = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -556,7 +546,8 @@ const HeaderSearchBar = () => {
     }
     setIsSearching(true);
     try {
-      const results = await apiService.searchAnime(query);
+      // --- IMPROVEMENT: Uses the unified ApiService class ---
+      const results = await ApiService.searchAnime(query, { limit: 5 });
       setSearchResults(results || []);
       setShowResults(true);
     } catch (error) {
@@ -632,8 +623,8 @@ const Header = () => {
                     <div className="hidden md:flex items-center gap-6 flex-1">
                         <nav className="flex items-center gap-6">
                             <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
-                            <Link href="/Search" className="text-gray-300 hover:text-white transition-colors">Browse</Link>
-                            <Link href="/community" className="text-[#E50914] font-medium">Community</Link>
+                            <Link href="/Search" className="text-gray-300 hover:text-white transition-colors">Search</Link>
+                            <Link href="/community" className="text-gray-300 font-medium">Community</Link>
                         </nav>
                         <HeaderSearchBar />
                     </div>
@@ -667,8 +658,8 @@ const Header = () => {
     );
 };
 
-// --- FULLY RESPONSIVE WELCOME POPUP COMPONENT (REFINED) ---
-const WelcomePopup = ({ onClose }) => {
+// --- IMPROVEMENT: Welcome Popup with "Don't show again" functionality ---
+const WelcomePopup = ({ onClose, onDontShowAgain }) => {
   const popupRef = useRef(null);
   useClickOutside(popupRef, onClose);
 
@@ -683,40 +674,20 @@ const WelcomePopup = ({ onClose }) => {
         </div>
         
         <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-white mb-2">Welcome to sakuraTV!</h2>
-        
-        <p className="text-gray-400 mb-4 sm:mb-6 text-xs sm:text-sm">
-          Your ultimate destination for Hindi-dubbed anime. Here&apos;s what we offer:
-        </p>
+        <p className="text-gray-400 mb-4 sm:mb-6 text-xs sm:text-sm">Your ultimate destination for Hindi-dubbed anime. Here&apos;s what we offer:</p>
         
         <ul className="space-y-3 sm:space-y-4 text-left mb-6 sm:mb-8">
-          <li className="flex items-start gap-3 sm:gap-4">
-            <div className="bg-[#E50914]/10 p-1.5 rounded-full mt-0.5 flex-shrink-0">
-              <Film className="w-4 h-4 sm:w-5 sm:h-5 text-[#E50914]" />
-            </div>
-            <div>
-              <h4 className="font-semibold text-white text-sm sm:text-base">Vast Hindi-Dubbed Library</h4>
-              <p className="text-gray-400 text-xs sm:text-sm">Explore thousands of episodes and movies in Hindi.</p>
-            </div>
-          </li>
-          <li className="flex items-start gap-3 sm:gap-4">
-            <div className="bg-[#E50914]/10 p-1.5 rounded-full mt-0.5 flex-shrink-0">
-              <Clapperboard className="w-4 h-4 sm:w-5 sm:h-5 text-[#E50914]" />
-            </div>
-            <div>
-              <h4 className="font-semibold text-white text-sm sm:text-base">Full HD Streaming</h4>
-              <p className="text-gray-400 text-xs sm:text-sm">Enjoy your favorite shows in glorious 1080p.</p>
-            </div>
-          </li>
-          <li className="flex items-start gap-3 sm:gap-4">
-            <div className="bg-[#E50914]/10 p-1.5 rounded-full mt-0.5 flex-shrink-0">
-              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#E50914]" />
-            </div>
-            <div>
-              <h4 className="font-semibold text-white text-sm sm:text-base">New Content Daily</h4>
-              <p className="text-gray-400 text-xs sm:text-sm">We&apos;re constantly adding new series and episodes.</p>
-            </div>
-          </li>
+          <li className="flex items-start gap-3 sm:gap-4"><div className="bg-[#E50914]/10 p-1.5 rounded-full mt-0.5 flex-shrink-0"><Film className="w-4 h-4 sm:w-5 sm:h-5 text-[#E50914]" /></div><div><h4 className="font-semibold text-white text-sm sm:text-base">Vast Hindi-Dubbed Library</h4><p className="text-gray-400 text-xs sm:text-sm">Explore thousands of episodes and movies in Hindi.</p></div></li>
+          <li className="flex items-start gap-3 sm:gap-4"><div className="bg-[#E50914]/10 p-1.5 rounded-full mt-0.5 flex-shrink-0"><Clapperboard className="w-4 h-4 sm:w-5 sm:h-5 text-[#E50914]" /></div><div><h4 className="font-semibold text-white text-sm sm:text-base">Full HD Streaming</h4><p className="text-gray-400 text-xs sm:text-sm">Enjoy your favorite shows in glorious 1080p.</p></div></li>
+          <li className="flex items-start gap-3 sm:gap-4"><div className="bg-[#E50914]/10 p-1.5 rounded-full mt-0.5 flex-shrink-0"><Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#E50914]" /></div><div><h4 className="font-semibold text-white text-sm sm:text-base">New Content Daily</h4><p className="text-gray-400 text-xs sm:text-sm">We&apos;re constantly adding new series and episodes.</p></div></li>
         </ul>
+
+        <div className="mb-4">
+            <label className="flex items-center justify-center gap-2 text-gray-400 text-sm cursor-pointer">
+                <input type="checkbox" onChange={(e) => onDontShowAgain(e.target.checked)} className="form-checkbox h-4 w-4 text-[#E50914] bg-gray-800 border-gray-600 rounded focus:ring-[#E50914]" />
+                Don&apos;t show this again
+            </label>
+        </div>
 
         <button
           onClick={onClose}
@@ -730,8 +701,6 @@ const WelcomePopup = ({ onClose }) => {
 };
 
 
-
-// --- IMPROVED Mobile Anime Details Popup ---
 const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
     const popupRef = useRef(null);
     useClickOutside(popupRef, onClose);
@@ -753,7 +722,6 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorit
                 ref={popupRef}
                 className="w-full max-w-full sm:max-w-md bg-gradient-to-br from-[#1c1c1f] to-[#121212] border-t-2 sm:border-2 border-[#E50914]/50 rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[90vh] flex flex-col animate-slide-up-fade"
             >
-                {/* Header with Image and Close Button */}
                 <div className="relative h-48 sm:h-64 rounded-t-2xl overflow-hidden flex-shrink-0">
                      <Image
                         src={anime.image_url || 'https://placehold.co/400x256/1a1a1a/666666?text=Anime'}
@@ -770,16 +738,9 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorit
                          <h3 className="font-bold text-xl sm:text-2xl text-white line-clamp-2">{anime.title_english || anime.title}</h3>
                     </div>
                 </div>
-
-                {/* Scrollable Content Area */}
                 <div className="p-4 flex-1 overflow-y-auto no-scrollbar">
                     <div className="flex items-center gap-2 text-sm text-gray-400 mb-4 flex-wrap">
-                        {anime.score && (
-                            <div className="flex items-center gap-1 text-yellow-400 font-semibold">
-                                <Star className="w-4 h-4 fill-current" />
-                                <span>{anime.score}</span>
-                            </div>
-                        )}
+                        {anime.score && (<div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-4 h-4 fill-current" /><span>{anime.score}</span></div>)}
                         {anime.score && <span className="text-gray-600">•</span>}
                         <span className="bg-gray-700/50 px-2 py-0.5 rounded text-gray-300">{anime.type}</span>
                         <span className="text-gray-600">•</span>
@@ -789,46 +750,20 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorit
 
                     {Array.isArray(anime.genre) && anime.genre.length > 0 && (
                          <div className="flex flex-wrap gap-2 mb-4">
-                            {anime.genre.map(g => (
-                                <span key={g} className="text-xs bg-gray-700/50 px-2.5 py-1 rounded-full">{g}</span>
-                            ))}
+                            {anime.genre.map(g => (<span key={g} className="text-xs bg-gray-700/50 px-2.5 py-1 rounded-full">{g}</span>))}
                         </div>
                     )}
-
-                    <p className="text-sm sm:text-base text-gray-300">
-                        {synopsis}
-                    </p>
+                    <p className="text-sm sm:text-base text-gray-300">{synopsis}</p>
                 </div>
-
-                {/* Action Buttons Footer */}
                 <div className="flex items-center gap-3 p-4 border-t border-gray-700/50 flex-shrink-0 bg-[#1c1c1f]/50">
-                    <button
-                        onClick={onWatchNow}
-                        className="flex-1 bg-[#E50914] hover:bg-red-700 text-white px-4 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-transform duration-200 transform hover:scale-105"
-                    >
-                        <Play className="w-5 h-5" />
-                        Watch Now
-                    </button>
-                    <button
-                        onClick={() => onToggleWatchlist(anime._id)}
-                        className={`p-3 rounded-lg transition-colors ${isWatchlisted ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`}
-                        title={isWatchlisted ? "In Watchlist" : "Add to Watchlist"}
-                    >
-                        <Bookmark className={`w-5 h-5 ${isWatchlisted ? 'fill-current' : ''}`} />
-                    </button>
-                     <button
-                        onClick={() => onToggleFavorite(anime._id)}
-                        className={`p-3 rounded-lg transition-colors ${isFavorited ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`}
-                        title={isFavorited ? "Favorited" : "Add to Favorites"}
-                    >
-                        <Heart className={`w-5 h-5 ${isFavorited ? 'fill-current' : ''}`} />
-                    </button>
+                    <button onClick={onWatchNow} className="flex-1 bg-[#E50914] hover:bg-red-700 text-white px-4 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-transform duration-200 transform hover:scale-105"><Play className="w-5 h-5" />Watch Now</button>
+                    <button onClick={() => onToggleWatchlist(anime._id)} className={`p-3 rounded-lg transition-colors ${isWatchlisted ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`} title={isWatchlisted ? "In Watchlist" : "Add to Watchlist"} aria-pressed={isWatchlisted}><Bookmark className={`w-5 h-5 ${isWatchlisted ? 'fill-current' : ''}`} /></button>
+                    <button onClick={() => onToggleFavorite(anime._id)} className={`p-3 rounded-lg transition-colors ${isFavorited ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`} title={isFavorited ? "Favorited" : "Add to Favorites"} aria-pressed={isFavorited}><Heart className={`w-5 h-5 ${isFavorited ? 'fill-current' : ''}`} /></button>
                 </div>
             </div>
         </div>
     );
 };
-
 
 // Main HomePage Component
 const HomePage = () => {
@@ -841,6 +776,7 @@ const HomePage = () => {
   const [pages, setPages] = useState({ trending: 1, latest: 1, topRated: 1, popular: 1 });
   const [hasMore, setHasMore] = useState({ trending: true, latest: true, topRated: true, popular: true });
   const [showPopup, setShowPopup] = useState(false);
+  const [dontShowPopupAgain, setDontShowPopupAgain] = useState(false);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [selectedAnimeForMobile, setSelectedAnimeForMobile] = useState(null);
 
@@ -849,13 +785,19 @@ const HomePage = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const showToast = (message, type = 'info') => {
-    setToast({ message, type, key: Date.now() });
+  const showToast = (message, type = 'info', onRetry = null) => {
+    setToast({ message, type, key: Date.now(), onRetry });
   };
-
+  
+  // --- IMPROVEMENT: Welcome popup logic now uses localStorage ---
   useEffect(() => {
-    const welcomePopupShown = sessionStorage.getItem('welcomePopupShown');
-    if (!welcomePopupShown) {
+    const welcomePopupPermanentlyHidden = localStorage.getItem('welcomePopupHidden');
+    if (welcomePopupPermanentlyHidden === 'true') {
+        return;
+    }
+    
+    const welcomePopupShownInSession = sessionStorage.getItem('welcomePopupShown');
+    if (!welcomePopupShownInSession) {
       const timer = setTimeout(() => {
         setShowPopup(true);
       }, 500);
@@ -866,67 +808,83 @@ const HomePage = () => {
   const handleClosePopup = () => {
     setShowPopup(false);
     sessionStorage.setItem('welcomePopupShown', 'true');
+    if (dontShowPopupAgain) {
+        localStorage.setItem('welcomePopupHidden', 'true');
+    }
   };
 
-  const handleToggleWatchlist = async (animeId) => {
+  // --- IMPROVEMENT: Optimistic updates for Watchlist ---
+  const handleToggleWatchlist = useCallback(async (animeId) => {
     if (!isAuthenticated) {
       showToast("Please log in to use the watchlist.", "error");
       return;
     }
     if (!animeId) return;
 
+    const originalWatchlist = new Set(watchlist);
     const newWatchlist = new Set(watchlist);
-    if (newWatchlist.has(animeId)) {
-      try {
-        await ApiService.removeFromWatchlist(animeId);
-        newWatchlist.delete(animeId);
-        showToast("Removed from watchlist.", "success");
-      } catch (error) {
-        showToast("Failed to remove from watchlist.", "error");
-      }
+    const isInWatchlist = originalWatchlist.has(animeId);
+
+    // Optimistically update UI
+    if (isInWatchlist) {
+      newWatchlist.delete(animeId);
     } else {
-      try {
-        await ApiService.addToWatchlist(animeId);
-        newWatchlist.add(animeId);
-        showToast("Added to watchlist!", "success");
-      } catch (error) {
-        showToast("Failed to add to watchlist.", "error");
-      }
+      newWatchlist.add(animeId);
     }
     setWatchlist(newWatchlist);
-  };
 
-  const handleToggleFavorite = async (animeId) => {
+    try {
+      if (isInWatchlist) {
+        await ApiService.removeFromWatchlist(animeId);
+        showToast("Removed from watchlist.", "success");
+      } else {
+        await ApiService.addToWatchlist(animeId);
+        showToast("Added to watchlist!", "success");
+      }
+    } catch (error) {
+      showToast("Failed to update watchlist.", "error", () => handleToggleWatchlist(animeId));
+      // Rollback on error
+      setWatchlist(originalWatchlist);
+    }
+  }, [isAuthenticated, watchlist]);
+
+  // --- IMPROVEMENT: Optimistic updates for Favorites ---
+  const handleToggleFavorite = useCallback(async (animeId) => {
     if (!isAuthenticated) {
       showToast("Please log in to add favorites.", "error");
       return;
     }
     if (!animeId) return;
 
+    const originalFavorites = new Set(favorites);
     const newFavorites = new Set(favorites);
-    if (newFavorites.has(animeId)) {
-      try {
-        await ApiService.removeFromFavorites(animeId);
+    const isFavorited = originalFavorites.has(animeId);
+
+    // Optimistically update UI
+    if (isFavorited) {
         newFavorites.delete(animeId);
-        showToast("Removed from favorites.", "success");
-      } catch (error) {
-        showToast("Failed to remove from favorites.", "error");
-      }
     } else {
-      try {
-        await ApiService.addToFavorites(animeId);
         newFavorites.add(animeId);
-        showToast("Added to favorites!", "success");
-      } catch (error) {
-        showToast("Failed to add to favorites.", "error");
-      }
     }
     setFavorites(newFavorites);
-  };
 
-  // --- UPDATED: Fetch all initial data with one call ---
-  useEffect(() => {
-    const fetchInitialData = async () => {
+    try {
+      if (isFavorited) {
+        await ApiService.removeFromFavorites(animeId);
+        showToast("Removed from favorites.", "success");
+      } else {
+        await ApiService.addToFavorites(animeId);
+        showToast("Added to favorites!", "success");
+      }
+    } catch (error) {
+      showToast("Failed to update favorites.", "error", () => handleToggleFavorite(animeId));
+      // Rollback on error
+      setFavorites(originalFavorites);
+    }
+  }, [isAuthenticated, favorites]);
+
+
+  const fetchInitialData = useCallback(async () => {
       setLoading(true);
       setError(null);
       try {
@@ -954,21 +912,36 @@ const HomePage = () => {
       } finally {
         setLoading(false);
       }
-    };
-    fetchInitialData();
-  }, []);
-
+    }, []);
 
   useEffect(() => {
-    if (animeData.trending.length > 1) {
-      const interval = setInterval(() => {
-        setCurrentSlide(prev => (prev + 1) % animeData.trending.slice(0, 4).length);
-      }, 5000);
-      return () => clearInterval(interval);
-    }
-  }, [animeData.trending]);
+    fetchInitialData();
+  }, [fetchInitialData]);
 
-  // Updated to use the more generic 'getList' method
+  // --- IMPROVEMENT: Persist active tab in localStorage ---
+  useEffect(() => {
+    const savedTab = localStorage.getItem('activeTab');
+    if (savedTab && ['trending', 'latest', 'topRated', 'popular'].includes(savedTab)) {
+        setActiveTab(savedTab);
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('activeTab', activeTab);
+  }, [activeTab]);
+
+
+  // --- IMPROVEMENT: Slider interval cleanup ---
+  useEffect(() => {
+    if (animeData.trending.length <= 1) return;
+
+    const interval = setInterval(() => {
+      setCurrentSlide(prev => (prev + 1) % Math.min(animeData.trending.length, 4));
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [animeData.trending.length]);
+
+
   const fetchAnimeForTab = useCallback(async (tab, page) => {
     setLoading(true);
     try {
@@ -1002,15 +975,24 @@ const HomePage = () => {
       fetchAnimeForTab(tab, 1);
     }
   };
-
-  const handleAnimeClick = (anime) => {
+  
+  // --- IMPROVEMENT: Memoized handler to prevent re-creation on render ---
+  const handleAnimeClick = useCallback((anime) => {
     const isMobile = window.innerWidth < 1024;
     if (isMobile && anime?._id) {
       setSelectedAnimeForMobile(anime);
     } else if (anime?._id) {
       router.push(`/anime-detail?id=${anime._id}`);
     }
-  };
+  }, [router]);
+
+  // --- IMPROVEMENT: Reusable skeleton grid rendering function ---
+  const renderSkeletonGrid = (count = 12) => (
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
+      {[...Array(count)].map((_, i) => <SkeletonCard key={i} />)}
+    </div>
+  );
+
 
   const trendingAnimeForSlider = animeData.trending.slice(0, 4);
   const currentData = animeData[activeTab] || [];
@@ -1023,427 +1005,135 @@ const HomePage = () => {
           .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
           .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
         `}</style>
-
         <Header />
-
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="relative h-[60vh] md:h-[500px] overflow-hidden rounded-2xl mb-12">
-            <Skeleton className="w-full h-full" />
-          </div>
-
-          <div className="mb-8">
-            <div className="flex items-center gap-8 border-b border-gray-800">
-              {[...Array(4)].map((_, i) => (
-                <Skeleton key={i} className="h-6 w-20 mb-4" />
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
-            {[...Array(12)].map((_, i) => <SkeletonCard key={i} />)}
-          </div>
+          <div className="relative h-[60vh] md:h-[500px] overflow-hidden rounded-2xl mb-12"><Skeleton className="w-full h-full" /></div>
+          <div className="mb-8"><div className="flex items-center gap-8 border-b border-gray-800">{[...Array(4)].map((_, i) => (<Skeleton key={i} className="h-6 w-20 mb-4" />))}</div></div>
+          {renderSkeletonGrid(12)}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-[#0B0B0B] min-h-screen text-gray-300 overflow-x-hidden">
+    <div className="bg-[#0B0B0B] text-gray-300 overflow-x-hidden">
       <style jsx global>{`
         .line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
         .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
         .line-clamp-4 { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-
-        @keyframes fade-in {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        .animate-fade-in {
-          animation: fade-in 0.3s ease-out forwards;
-        }
-
-        @keyframes slide-up-fade {
-          from {
-            opacity: 0;
-            transform: translateY(40px) scale(0.98);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-        @media (max-width: 640px) {
-          @keyframes slide-up-fade {
-            from {
-              opacity: 0;
-              transform: translateY(100%);
-            }
-            to {
-              opacity: 1;
-              transform: translateY(0);
-            }
-          }
-        }
-        .animate-slide-up-fade {
-          animation: slide-up-fade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
-
-        .trending-slide-enter-active, .trending-slide-leave-active {
-          transition: opacity 0.7s ease-in-out;
-        }
-        .trending-slide-enter-from, .trending-slide-leave-to {
-          opacity: 0;
-        }
-
+        @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+        .animate-fade-in { animation: fade-in 0.3s ease-out forwards; }
+        @keyframes slide-up-fade { from { opacity: 0; transform: translateY(40px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @media (max-width: 640px) { @keyframes slide-up-fade { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: translateY(0); } } }
+        .animate-slide-up-fade { animation: slide-up-fade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .trending-slide-enter-active, .trending-slide-leave-active { transition: opacity 0.7s ease-in-out; }
+        .trending-slide-enter-from, .trending-slide-leave-to { opacity: 0; }
+        .form-checkbox { appearance: none; -webkit-appearance: none; print-color-adjust: exact; }
+        .form-checkbox:checked { background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z'/%3e%3c/svg%3e"); }
       `}</style>
 
-      {toast && <Toast key={toast.key} message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />}
+      {toast && <Toast key={toast.key} message={toast.message} type={toast.type} onDismiss={() => setToast(null)} onRetry={toast.onRetry} />}
 
-      {showPopup && <WelcomePopup onClose={handleClosePopup} />}
+      {showPopup && <WelcomePopup onClose={handleClosePopup} onDontShowAgain={setDontShowPopupAgain} />}
 
       <Header />
 
-{trendingAnimeForSlider.length > 0 && (
-  <section className="relative h-[60vh] md:h-[500px] overflow-hidden bg-[#0B0B0B]">
-    {trendingAnimeForSlider.map((anime, index) => {
-      const isWatchlisted = watchlist.has(anime._id);
-      const isFavorited = favorites.has(anime._id);
-
-      return (
-        <div
-          key={anime._id}
-          className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
-            currentSlide === index ? 'opacity-100 z-20' : 'opacity-0 z-10'
-          }`}
-        >
-          <div className="relative h-full w-full">
-            {/* Mobile Background */}
-            <div className="absolute inset-0 lg:hidden">
-              <Image
-                src={anime.image_url}
-                alt={anime.title_english || anime.title || 'Featured Anime Background'}
-                layout="fill"
-                objectFit="cover"
-                className="object-center"
-                quality={75}
-                priority={index === 0}
-              />
-              <div className="absolute inset-0 bg-black/60 bg-gradient-to-t from-[#0B0B0B] to-transparent"></div>
-            </div>
-
-            {/* Desktop Background */}
-            {/* Dark gradient overlay on left */}
-            <div className="absolute inset-0 hidden lg:block bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent z-10" />
-
-            {/* Small Poster with gradient mask for faded edges */}
-            <div className="absolute right-0 top-1/2 -translate-y-1/2 hidden h-[90%] w-2/3 lg:flex z-10">
-              <div className="w-full h-full [mask-image:radial-gradient(circle_at_center,rgba(0,0,0,1)_40%,rgba(0,0,0,0)_80%)]">
-                <Image
-                  src={anime.image_url}
-                  alt={anime.title_english || anime.title || 'Featured Anime'}
-                  layout="fill"
-                  objectFit="cover"
-                  className="object-center"
-                  quality={100}
-                  priority={index === 0}
-                />
-              </div>
-            </div>
-
-            {/* Foreground Content (Text + Buttons) */}
-            <div className="relative z-30 flex items-center h-full">
-              <div className="container mx-auto px-4 sm:px-6 lg:px-8 w-full">
-                <div className="max-w-md md:max-w-2xl">
-                  {/* Title */}
-                  <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold mb-3 text-white">
-                    {anime.title_english || anime.title || 'Unknown Title'}
-                  </h1>
-
-                  {/* Description */}
-                  <p className="text-gray-300 mb-4 leading-relaxed line-clamp-2 sm:line-clamp-3 text-sm">
-                    {anime.background || 'No description available.'}
-                  </p>
-
-                  {/* Info Row */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5">
-                    <div className="flex items-center gap-2 text-sm text-gray-300">
-                      <StarIcon className="w-4 h-4 text-yellow-400" />
-                      <span>{anime.score || 'N/A'}</span>
-                    </div>
-                    <span className="text-gray-400 hidden sm:inline">•</span>
-                    <span className="text-sm text-gray-300">{anime.aired_from_year || 'N/A'}</span>
-                    <span className="text-gray-400 hidden sm:inline">•</span>
-                    <span className="text-sm text-gray-300">{anime.type || 'TV'}</span>
-                    <span className="text-gray-400 hidden sm:inline">•</span>
-                    <span className="text-sm text-gray-300">{anime.episodes || '?'} Episodes</span>
+      {trendingAnimeForSlider.length > 0 && (
+        <section className="relative h-[60vh] md:h-[500px] overflow-hidden bg-[#0B0B0B]">
+          {trendingAnimeForSlider.map((anime, index) => {
+            const isWatchlisted = watchlist.has(anime._id);
+            const isFavorited = favorites.has(anime._id);
+            return (
+              <div key={anime._id} className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${currentSlide === index ? 'opacity-100 z-20' : 'opacity-0 z-10'}`}>
+                <div className="relative h-full w-full">
+                  <div className="absolute inset-0 lg:hidden">
+                    <Image src={anime.image_url} alt={anime.title_english || anime.title || 'Featured Anime Background'} layout="fill" objectFit="cover" className="object-center" quality={75} priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
+                    <div className="absolute inset-0 bg-black/60 bg-gradient-to-t from-[#0B0B0B] to-transparent"></div>
                   </div>
-
-                  {/* Buttons */}
-                  <div className="flex items-center gap-2 sm:gap-4">
-                    {/* Watch Now */}
-                    <button
-                      onClick={() => handleAnimeClick(anime)}
-                      className="bg-[#E50914] hover:bg-red-700 text-white px-3 py-2 sm:px-8 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base"
-                    >
-                      <Play className="w-4 h-4 sm:w-5 sm:h-5" />
-                      Watch Now
-                    </button>
-
-                    {/* Watchlist */}
-                    <button
-                      onClick={() => handleToggleWatchlist(anime._id)}
-                      className={`bg-gray-800/80 hover:bg-gray-700/80 backdrop-blur-sm text-white px-3 py-2 sm:px-6 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base border border-gray-600 ${
-                        isWatchlisted ? 'bg-red-600/30 !text-red-400' : ''
-                      }`}
-                    >
-                      <Bookmark
-                        className={`w-4 h-4 sm:w-5 sm:h-5 ${
-                          isWatchlisted ? 'fill-current' : ''
-                        }`}
-                      />
-                      {isWatchlisted ? 'In List' : 'Add to List'}
-                    </button>
-
-                    {/* Favorite */}
-                    <button
-                      onClick={() => handleToggleFavorite(anime._id)}
-                      className={`bg-gray-800/80 hover:bg-gray-700/80 backdrop-blur-sm text-white p-2 sm:p-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base border border-gray-600 ${
-                        isFavorited ? 'bg-red-600/30 !text-red-400' : ''
-                      }`}
-                      title={isFavorited ? 'Favorited' : 'Add to Favorites'}
-                    >
-                      <Heart className={`w-5 h-5 ${isFavorited ? 'fill-current' : ''}`} />
-                    </button>
+                  <div className="absolute inset-0 hidden lg:block bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent z-10" />
+                  <div className="absolute right-0 top-1/2 -translate-y-1/2 hidden h-[90%] w-2/3 lg:flex z-10">
+                    <div className="w-full h-full [mask-image:radial-gradient(circle_at_center,rgba(0,0,0,1)_40%,rgba(0,0,0,0)_80%)]">
+                      <Image src={anime.image_url} alt={anime.title_english || anime.title || 'Featured Anime'} layout="fill" objectFit="cover" className="object-center" quality={100} priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
+                    </div>
+                  </div>
+                  <div className="relative z-30 flex items-center h-full">
+                    <div className="container mx-auto px-4 sm:px-6 lg:px-8 w-full">
+                      <div className="max-w-md md:max-w-2xl">
+                        <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold mb-3 text-white">{anime.title_english || anime.title || 'Unknown Title'}</h1>
+                        <p className="text-gray-300 mb-4 leading-relaxed line-clamp-2 sm:line-clamp-3 text-sm">{anime.background || 'No description available.'}</p>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5">
+                          <div className="flex items-center gap-2 text-sm text-gray-300"><StarIcon className="w-4 h-4 text-yellow-400" /><span>{anime.score || 'N/A'}</span></div>
+                          <span className="text-gray-400 hidden sm:inline">•</span>
+                          <span className="text-sm text-gray-300">{anime.aired_from_year || 'N/A'}</span>
+                          <span className="text-gray-400 hidden sm:inline">•</span>
+                          <span className="text-sm text-gray-300">{anime.type || 'TV'}</span>
+                          <span className="text-gray-400 hidden sm:inline">•</span>
+                          <span className="text-sm text-gray-300">{anime.episodes || '?'} Episodes</span>
+                        </div>
+                        <div className="flex items-center gap-2 sm:gap-4">
+                          <button onClick={() => handleAnimeClick(anime)} className="bg-[#E50914] hover:bg-red-700 text-white px-3 py-2 sm:px-8 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base"><Play className="w-4 h-4 sm:w-5 sm:h-5" />Watch Now</button>
+                          {/* --- IMPROVEMENT: Consistent Wording --- */}
+                          <button onClick={() => handleToggleWatchlist(anime._id)} className={`bg-gray-800/80 hover:bg-gray-700/80 backdrop-blur-sm text-white px-3 py-2 sm:px-6 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base border border-gray-600 ${isWatchlisted ? 'bg-red-600/30 !text-red-400' : ''}`} aria-pressed={isWatchlisted}><Bookmark className={`w-4 h-4 sm:w-5 sm:h-5 ${isWatchlisted ? 'fill-current' : ''}`}/>{isWatchlisted ? 'In Watchlist' : 'Add to Watchlist'}</button>
+                          <button onClick={() => handleToggleFavorite(anime._id)} className={`bg-gray-800/80 hover:bg-gray-700/80 backdrop-blur-sm text-white p-2 sm:p-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base border border-gray-600 ${isFavorited ? 'bg-red-600/30 !text-red-400' : ''}`} title={isFavorited ? 'Favorited' : 'Add to Favorites'} aria-pressed={isFavorited}><Heart className={`w-5 h-5 ${isFavorited ? 'fill-current' : ''}`}/></button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            );
+          })}
+          {trendingAnimeForSlider.length > 1 && (
+            <>
+              <button onClick={() => setCurrentSlide((prev) => (prev - 1 + trendingAnimeForSlider.length) % trendingAnimeForSlider.length)} className="absolute left-4 top-1/2 transform -translate-y-1/2 z-40 bg-black/50 hover:bg-black/70 p-3 rounded-full transition-colors" aria-label="Previous slide"><ChevronLeft className="w-6 h-6 text-white" /></button>
+              <button onClick={() => setCurrentSlide((prev) => (prev + 1) % trendingAnimeForSlider.length)} className="absolute right-4 top-1/2 transform -translate-y-1/2 z-40 bg-black/50 hover:bg-black/70 p-3 rounded-full transition-colors" aria-label="Next slide"><ChevronRight className="w-6 h-6 text-white" /></button>
+            </>
+          )}
+          <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 z-40 flex items-center gap-2">
+            {trendingAnimeForSlider.map((_, index) => (<button key={index} onClick={() => setCurrentSlide(index)} className={`w-2.5 h-2.5 rounded-full transition-colors ${currentSlide === index ? 'bg-[#E50914] scale-125' : 'bg-gray-400/50 hover:bg-gray-300'}`} aria-label={`Go to slide ${index + 1}`} />))}
           </div>
-        </div>
-      );
-    })}
-
-    {/* Slider Controls */}
-    {trendingAnimeForSlider.length > 1 && (
-      <>
-        <button
-          onClick={() =>
-            setCurrentSlide(
-              (prev) => (prev - 1 + trendingAnimeForSlider.length) % trendingAnimeForSlider.length
-            )
-          }
-          className="absolute left-4 top-1/2 transform -translate-y-1/2 z-40 bg-black/50 hover:bg-black/70 p-3 rounded-full transition-colors"
-          aria-label="Previous slide"
-        >
-          <ChevronLeft className="w-6 h-6 text-white" />
-        </button>
-        <button
-          onClick={() => setCurrentSlide((prev) => (prev + 1) % trendingAnimeForSlider.length)}
-          className="absolute right-4 top-1/2 transform -translate-y-1/2 z-40 bg-black/50 hover:bg-black/70 p-3 rounded-full transition-colors"
-          aria-label="Next slide"
-        >
-          <ChevronRight className="w-6 h-6 text-white" />
-        </button>
-      </>
-    )}
-
-    {/* Dots */}
-    <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 z-40 flex items-center gap-2">
-      {trendingAnimeForSlider.map((_, index) => (
-        <button
-          key={index}
-          onClick={() => setCurrentSlide(index)}
-          className={`w-2.5 h-2.5 rounded-full transition-colors ${
-            currentSlide === index
-              ? 'bg-[#E50914] scale-125'
-              : 'bg-gray-400/50 hover:bg-gray-300'
-          }`}
-          aria-label={`Go to slide ${index + 1}`}
-        />
-      ))}
-    </div>
-  </section>
-)}
-
-
-
-
-
+        </section>
+      )}
 
       <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {error && (
-          <div className="bg-red-900/20 border border-red-500/50 rounded-lg p-4 mb-8 text-red-400">
-            <AlertCircle className="w-5 h-5 inline-block mr-2" /> {error}
-          </div>
-        )}
-
-        <div className="mb-8 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-4 sm:gap-6 md:gap-8 border-b border-gray-800 whitespace-nowrap">
-            <button
-              onClick={() => handleTabChange('trending')}
-              className={`pb-4 px-2 sm:px-3 font-medium transition-colors flex items-center gap-2 ${
-                activeTab === 'trending'
-                  ? 'text-[#E50914] border-b-2 border-[#E50914]'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <TrendingUp className="w-4 h-4" />
-              Trending
-            </button>
-            <button
-              onClick={() => handleTabChange('latest')}
-              className={`pb-4 px-2 sm:px-3 font-medium transition-colors flex items-center gap-2 ${
-                activeTab === 'latest'
-                  ? 'text-[#E50914] border-b-2 border-[#E50914]'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <Clock className="w-4 h-4" />
-              Latest
-            </button>
-            <button
-              onClick={() => handleTabChange('topRated')}
-              className={`pb-4 px-2 sm:px-3 font-medium transition-colors flex items-center gap-2 ${
-                activeTab === 'topRated'
-                  ? 'text-[#E50914] border-b-2 border-[#E50914]'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <Star className="w-4 h-4" />
-              Top Rated
-            </button>
-            <button
-              onClick={() => handleTabChange('popular')}
-              className={`pb-4 px-2 sm:px-3 font-medium transition-colors flex items-center gap-2 ${
-                activeTab === 'popular'
-                  ? 'text-[#E50914] border-b-2 border-[#E50914]'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <Eye className="w-4 h-4" />
-              Popular
-            </button>
-          </div>
-        </div>
-
-        {loading && currentData.length === 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
-            {[...Array(12)].map((_, i) => <SkeletonCard key={i} />)}
-          </div>
-        ) : currentData.length > 0 ? (
+        {error ? ( <ErrorComponent message={error} onRetry={fetchInitialData} /> ) : (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
-              {currentData.map((anime) => (
-                <LazyAnimeCard
-                  key={anime._id}
-                  anime={anime}
-                  onAnimeClick={handleAnimeClick}
-                  isWatchlisted={watchlist.has(anime._id)}
-                  isFavorited={favorites.has(anime._id)}
-                  onToggleWatchlist={handleToggleWatchlist}
-                  onToggleFavorite={handleToggleFavorite}
-                />
-              ))}
+            <div className="mb-8 overflow-x-auto no-scrollbar">
+              <div className="flex items-center gap-4 sm:gap-6 md:gap-8 border-b border-gray-800 whitespace-nowrap">
+                <button onClick={() => handleTabChange('trending')} className={`pb-4 px-2 sm:px-3 font-medium transition-colors flex items-center gap-2 ${activeTab === 'trending' ? 'text-[#E50914] border-b-2 border-[#E50914]' : 'text-gray-400 hover:text-white'}`}><TrendingUp className="w-4 h-4" />Trending</button>
+                <button onClick={() => handleTabChange('latest')} className={`pb-4 px-2 sm:px-3 font-medium transition-colors flex items-center gap-2 ${activeTab === 'latest' ? 'text-[#E50914] border-b-2 border-[#E50914]' : 'text-gray-400 hover:text-white'}`}><Clock className="w-4 h-4" />Latest</button>
+                <button onClick={() => handleTabChange('topRated')} className={`pb-4 px-2 sm:px-3 font-medium transition-colors flex items-center gap-2 ${activeTab === 'topRated' ? 'text-[#E50914] border-b-2 border-[#E50914]' : 'text-gray-400 hover:text-white'}`}><Star className="w-4 h-4" />Top Rated</button>
+                <button onClick={() => handleTabChange('popular')} className={`pb-4 px-2 sm:px-3 font-medium transition-colors flex items-center gap-2 ${activeTab === 'popular' ? 'text-[#E50914] border-b-2 border-[#E50914]' : 'text-gray-400 hover:text-white'}`}><Eye className="w-4 h-4" />Popular</button>
+              </div>
             </div>
 
-            {loading && <LoadingSpinner />}
-
-            {hasMore[activeTab] && !loading && (
-              <div className="text-center mt-12">
-                <button
-                  onClick={loadMoreAnime}
-                  className="px-8 py-3 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium disabled:bg-gray-500"
-                  disabled={loading}
-                >
-                  {loading ? 'Loading...' : 'See More'}
-                </button>
-              </div>
-            )}
-
-            {!hasMore[activeTab] && !loading && (
-              <div className="text-center mt-12 py-8 bg-[#18181B] rounded-xl border border-gray-700/50">
-                <p className="text-gray-500">You&apos;ve reached the end!</p>
-                <button
-                  onClick={() => router.push('/Search')}
-                  className="mt-4 px-6 py-2 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
-                >
-                  Browse More Anime
-                </button>
-              </div>
-            )}
+            {loading && currentData.length === 0 ? ( renderSkeletonGrid(12) ) : currentData.length > 0 ? (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
+                  {currentData.map((anime) => (<LazyAnimeCard key={anime._id} anime={anime} onAnimeClick={handleAnimeClick} isWatchlisted={watchlist.has(anime._id)} isFavorited={favorites.has(anime._id)} onToggleWatchlist={handleToggleWatchlist} onToggleFavorite={handleToggleFavorite} />))}
+                </div>
+                {loading && <LoadingSpinner />}
+                {hasMore[activeTab] && !loading && (
+                  <div className="text-center mt-12"><button onClick={loadMoreAnime} className="px-8 py-3 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium disabled:bg-gray-500" disabled={loading}>{loading ? 'Loading...' : 'See More'}</button></div>
+                )}
+                {!hasMore[activeTab] && !loading && (
+                  <div className="text-center mt-12 py-8 bg-[#18181B] rounded-xl border border-gray-700/50"><p className="text-gray-500">You&apos;ve reached the end!</p><button onClick={() => router.push('/Search')} className="mt-4 px-6 py-2 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium">Browse More Anime</button></div>
+                )}
+              </>
+            ) : ( <NotFoundComponent title="No Anime Found" message="No anime found for this category." actionText="Try Again" onAction={() => fetchAnimeForTab(activeTab, 1)} /> )}
           </>
-        ) : (
-          <div className="text-center py-16 bg-[#18181B] rounded-xl border border-gray-700/50">
-            <div className="max-w-md mx-auto">
-              <AlertCircle className="w-16 h-16 text-gray-600 mx-auto mb-4" />
-              <h3 className="text-xl font-semibold text-white mb-2">No anime found</h3>
-              <p className="text-gray-400 mb-6">No anime found for this category.</p>
-              <button
-                onClick={() => fetchAnimeForTab(activeTab, 1)}
-                className="px-6 py-2 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
-              >
-                Try Again
-              </button>
-            </div>
-          </div>
         )}
       </main>
-
-      <footer className="bg-[#18181B] border-t border-gray-800 mt-16">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-8">
-            <div>
-              <h3 className="text-xl font-bold text-[#E50914] mb-4">sakuraTV</h3>
-              <p className="text-gray-400 text-sm">Your ultimate destination for anime streaming.</p>
-            </div>
-            <div>
-              <h4 className="font-semibold text-white mb-3">Browse</h4>
-              <ul className="space-y-2 text-sm text-gray-400">
-                <li><Link href="/Search" className="hover:text-white transition-colors">All Anime</Link></li>
-                <li><Link href="/Search?type=Movie" className="hover:text-white transition-colors">Movies</Link></li>
-                <li><Link href="/Search?status=Currently Airing" className="hover:text-white transition-colors">Currently Airing</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold text-white mb-3">Community</h4>
-              <ul className="space-y-2 text-sm text-gray-400">
-                <li><Link href="/community" className="hover:text-white transition-colors">Forum</Link></li>
-                <li><Link href="/community" className="hover:text-white transition-colors">Reviews</Link></li>
-                <li><Link href="/community" className="hover:text-white transition-colors">News</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold text-white mb-3">Support</h4>
-              <ul className="space-y-2 text-sm text-gray-400">
-                <li><Link href="/help" className="hover:text-white transition-colors">Help Center</Link></li>
-                <li><Link href="/help" className="hover:text-white transition-colors">Contact Us</Link></li>
-                <li><Link href="/help" className="hover:text-white transition-colors">Feedback</Link></li>
-              </ul>
-            </div>
-          </div>
-          <div className="border-t border-gray-800 mt-8 pt-8 text-center">
-            <p className="text-gray-500 text-sm">© 2025 sakuraTV. All rights reserved.</p>
-          </div>
-        </div>
-      </footer>
 
       {selectedAnimeForMobile && (
         <MobileAnimePopup
             anime={selectedAnimeForMobile}
             onClose={() => setSelectedAnimeForMobile(null)}
             onWatchNow={() => {
-                if (selectedAnimeForMobile?._id) {
-                    router.push(`/anime-detail?id=${selectedAnimeForMobile._id}`);
-                }
+                if (selectedAnimeForMobile?._id) { router.push(`/anime-detail?id=${selectedAnimeForMobile._id}`); }
                 setSelectedAnimeForMobile(null);
             }}
             isWatchlisted={watchlist.has(selectedAnimeForMobile._id)}

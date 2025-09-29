@@ -5,6 +5,8 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { User, Video, Heart, History, Settings, X, Award, Edit, Star, Play, MessageSquare, LogOut, Menu, LogIn, Home, Search } from 'lucide-react';
 import Login from "../login/page";
+import { ErrorComponent, EmptyStateComponent } from '@/components/StatusComponents';
+import Header from '@/components/Header';
 
 // --- Custom Hooks ---
 const useDebounce = (value, delay) => {
@@ -57,7 +59,7 @@ useProfileStore.getState = () => ({
 });
 
 // --- API CONFIGURATION ---
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
 // --- AUTH HOOK ---
 const useAuth = () => {
@@ -301,54 +303,6 @@ const HeaderSearchBar = ({ onResultClick }) => {
   );
 };
 
-
-const ProfilePageHeader = ({ onMenuClick, onAnimeClick }) => {
-  return (
-    <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Logo */}
-          <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors flex-shrink-0">
-            sakuraTV
-          </Link>
-
-          {/* Desktop Navigation & Search */}
-          <div className="hidden md:flex items-center gap-6 flex-1">
-            <nav className="flex items-center gap-6">
-              <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
-              <Link href="/Search" className="text-gray-300 hover:text-white transition-colors">Browse</Link>
-              <Link href="/my-profile" className="text-[#E50914] font-medium">Profile</Link>
-            </nav>
-            
-            <HeaderSearchBar onResultClick={onAnimeClick} />
-          </div>
-
-          {/* Right side actions */}
-          <div className="flex items-center gap-4">
-            <Link href="/community" className="hidden md:block text-gray-400 hover:text-white text-sm transition-colors">
-              community
-            </Link>
-            
-            <div className="hidden md:block">
-              <Login />
-            </div>
-
-            {/* Mobile menu button */}
-            <button
-              onClick={onMenuClick}
-              className="md:hidden p-2 text-gray-400 hover:text-white"
-              aria-label="Open menu"
-            >
-              <Menu className="w-6 h-6" />
-            </button>
-          </div>
-        </div>
-      </div>
-    </header>
-  );
-};
-
-
 const SectionSkeleton = () => (
     <div className="mt-8">
         <div className="h-8 w-1/3 bg-gray-700/50 rounded-md animate-pulse mb-6"></div>
@@ -366,7 +320,7 @@ const SectionSkeleton = () => (
     </div>
 );
 
-const AnimeCard = ({ anime, onRemove }) => {
+const AnimeCard = ({ anime, onRemove, onPlay }) => {
   return (
     <div className="group relative bg-[#18181B] rounded-lg overflow-hidden border border-transparent hover:border-gray-700 transition-all duration-300">
       <div className="aspect-[2/3] relative">
@@ -379,7 +333,9 @@ const AnimeCard = ({ anime, onRemove }) => {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-            <button className="p-3 bg-[#E50914]/80 backdrop-blur-sm rounded-full text-white transform scale-75 group-hover:scale-100 transition-transform">
+            <button 
+                onClick={() => onPlay && onPlay(anime)}
+                className="p-3 bg-[#E50914]/80 backdrop-blur-sm rounded-full text-white transform scale-75 group-hover:scale-100 transition-transform">
                 <Play className="w-6 h-6" />
             </button>
         </div>
@@ -439,6 +395,51 @@ const ActivityCard = ({ activity }) => {
     );
 };
 
+const RecentlyWatchedCard = ({ watchEvent }) => {
+    const timeAgo = (date) => {
+        const seconds = Math.floor((new Date() - new Date(date)) / 1000);
+        let interval = seconds / 31536000;
+        if (interval > 1) return Math.floor(interval) + " years ago";
+        interval = seconds / 2592000;
+        if (interval > 1) return Math.floor(interval) + " months ago";
+        interval = seconds / 86400;
+        if (interval > 1) return Math.floor(interval) + " days ago";
+        interval = seconds / 3600;
+        if (interval > 1) return Math.floor(interval) + " hours ago";
+        interval = seconds / 60;
+        if (interval > 1) return Math.floor(interval) + " minutes ago";
+        return Math.floor(seconds) + " seconds ago";
+    }
+
+    if (!watchEvent.animeId) {
+        return null; // Don't render if anime data is missing
+    }
+
+    return (
+        <div className="bg-[#18181B] border border-gray-800 rounded-lg p-3 flex items-center gap-4 transition-all hover:border-gray-700 hover:bg-gray-800/20">
+            <Link href={`/anime-detail?id=${watchEvent.animeId._id}`} className="w-16 h-24 flex-shrink-0">
+                <CustomImage
+                  src={watchEvent.animeId.image_url}
+                  alt={watchEvent.animeId.title_english || watchEvent.animeId.title}
+                  width={64}
+                  height={96}
+                  className="w-full h-full object-cover rounded-md"
+                />
+            </Link>
+            <div className="flex-grow min-w-0">
+                <Link href={`/anime-detail?id=${watchEvent.animeId._id}`}>
+                    <p className="font-semibold text-white text-md truncate hover:text-[#E50914] transition-colors">{watchEvent.animeId.title_english || watchEvent.animeId.title}</p>
+                </Link>
+                <p className="text-sm text-gray-400">Watched Episode {watchEvent.episodeNumber}</p>
+                <p className="text-xs text-gray-500 mt-2">{timeAgo(watchEvent.watchedAt)}</p>
+            </div>
+            <Link href={`/watch?id=${watchEvent.animeId._id}&episode=${watchEvent.episodeNumber}`} className="ml-auto p-3 bg-gray-700/50 rounded-full hover:bg-[#E50914] transition-colors flex-shrink-0">
+                <Play className="w-5 h-5 text-white" />
+            </Link>
+        </div>
+    );
+};
+
 const LoginRedirect = () => {
     return (
         <div className="bg-[#0B0B0B] min-h-screen text-gray-300 font-sans">
@@ -486,6 +487,8 @@ const EditProfileModal = ({ isOpen, onClose, profile, token, onUpdate }) => {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [imageLoading, setImageLoading] = useState(false);
+
+    const handleModalErrorClear = () => setError('');
 
     useEffect(() => {
         if (profile) {
@@ -572,7 +575,7 @@ const EditProfileModal = ({ isOpen, onClose, profile, token, onUpdate }) => {
                 </button>
                 <h2 className="text-2xl font-bold text-white mb-6">Edit Profile</h2>
 
-                {error && <p className="text-red-400 bg-red-900/50 p-3 rounded-md mb-4 text-sm">{error}</p>}
+                {error && <div className="my-4"><ErrorComponent message={error} onRetry={handleModalErrorClear} title="Update Failed" /></div>}
 
                 <div className="space-y-6">
                     <div className="flex flex-col items-center gap-4">
@@ -827,15 +830,16 @@ const RewardsSection = ({ milestoneData, isLoading, onClaim, claimingBadge, onAp
 
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                     {milestones && milestones.filter(m => m.name !== 'New').map((milestone) => (
-                        <Milestone
-                            key={milestone.name}
-                            milestone={milestone}
-                            userXP={userXP}
-                            isClaimed={earnedBadges.includes(milestone.name)}
-                            isClaimable={claimableBadges.includes(milestone.name)}
-                            onClaim={onClaim}
-                            isClaiming={claimingBadge === milestone.name}
-                        />
+                        <div key={milestone.name}>
+                            <Milestone
+                                milestone={milestone}
+                                userXP={userXP}
+                                isClaimed={earnedBadges.includes(milestone.name)}
+                                isClaimable={claimableBadges.includes(milestone.name)}
+                                onClaim={onClaim}
+                                isClaiming={claimingBadge === milestone.name}
+                            />
+                        </div>
                     ))}
                 </div>
                 
@@ -870,8 +874,14 @@ const RewardsSection = ({ milestoneData, isLoading, onClaim, claimingBadge, onAp
 };
 
 
-const ContentSection = ({ id, title, data, onRemove, isLoading }) => {
+const ContentSection = ({ id, title, data, onRemove, isLoading, onPlayClick }) => {
     const isActivity = id === 'activity';
+    const isRecentlyWatched = id === 'recently-watched';
+    const router = useRouter();
+
+    const handleBrowse = () => {
+        router.push('/Search');
+    };
 
     return (
         <section id={id} className="scroll-mt-20 pt-8">
@@ -885,17 +895,27 @@ const ContentSection = ({ id, title, data, onRemove, isLoading }) => {
                            <ActivityCard key={activityItem._id} activity={activityItem} />
                         ))}
                     </div>
+                ) : isRecentlyWatched ? (
+                    <div className="space-y-4">
+                        {data.map(watchEvent => (
+                           <RecentlyWatchedCard key={watchEvent._id} watchEvent={watchEvent} />
+                        ))}
+                    </div>
                 ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                         {data.map(anime => (
-                            anime && <AnimeCard key={anime._id} anime={anime} onRemove={onRemove} />
+                            anime && <AnimeCard key={anime._id} anime={anime} onRemove={onRemove} onPlay={onPlayClick} />
                         ))}
                     </div>
                 )
             ) : (
-                <div className="text-center py-16 px-4 bg-[#18181B] border border-dashed border-gray-700 rounded-xl">
-                    <p className="text-gray-400">Your {title.toLowerCase()} is empty.</p>
-                    <p className="text-sm text-gray-500 mt-2">Start exploring to add some anime!</p>
+                <div className="py-8">
+                    <EmptyStateComponent 
+                        title={id === 'recently-watched' ? 'No Watch History' : `Your ${title} is Empty`}
+                        message={id === 'recently-watched' ? "You haven't watched anything yet. Start watching to build your history!" : "Start exploring and add some anime to see them here!"}
+                        actionText="Browse Anime"
+                        onAction={handleBrowse}
+                    />
                 </div>
             )}
         </section>
@@ -911,11 +931,11 @@ export default function MyProfilePage() {
     const [watchlist, setWatchlist] = useState([]);
     const [favorites, setFavorites] = useState([]);
     const [activity, setActivity] = useState([]);
+    const [recentlyWatched, setRecentlyWatched] = useState([]);
     const [milestoneData, setMilestoneData] = useState(null);
     const [error, setError] = useState(null);
     const [authChecked, setAuthChecked] = useState(false);
     
-    // UPDATED: Simplified loading state
     const [isLoading, setIsLoading] = useState(true);
     
     const [activeSection, setActiveSection] = useState('profile');
@@ -949,6 +969,39 @@ export default function MyProfilePage() {
             document.body.style.overflow = 'auto';
         };
     }, [isMenuOpen, isEditModalOpen]);
+    
+    const fetchData = useCallback(async () => {
+        if (!token) return;
+
+        const api = apiService(token);
+        setIsLoading(true);
+        setError(null);
+        try {
+            const data = await api.fetchFullProfile();
+            if (data.success) {
+                setProfile(data.profile);
+                setWatchlist(data.watchlist || []);
+                setFavorites(data.favorites || []);
+                setActivity(data.activity || []);
+                setRecentlyWatched(data.recentlyWatched || []);
+                setMilestoneData(data.milestoneData);
+            } else {
+                 throw new Error(data.message || 'Failed to fetch user profile.');
+            }
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setIsLoading(false);
+        }
+    }, [token]);
+
+    useEffect(() => {
+        if (authChecked) {
+            fetchData();
+        } else {
+            setIsLoading(false);
+        }
+    }, [token, authChecked, fetchData]);
 
     const handleClaimReward = useCallback(async (badgeName) => {
         if (!token || claiming) return;
@@ -956,8 +1009,6 @@ export default function MyProfilePage() {
         try {
             const result = await apiService(token).claimReward(badgeName);
             if (result.success && result.user) {
-                // To refetch all data consistently, we trigger the main fetch again
-                // For a more optimized approach, you'd update state directly
                 const fullProfileData = await apiService(token).fetchFullProfile();
                  if (fullProfileData.success) {
                     setProfile(fullProfileData.profile);
@@ -1071,39 +1122,6 @@ export default function MyProfilePage() {
         setIsMenuOpen(false);
     };
     
-    // --- UPDATED: Main data fetching logic ---
-    useEffect(() => {
-        if (!authChecked || !token) {
-            if(authChecked) setIsLoading(false);
-            return;
-        }
-
-        const api = apiService(token);
-        const fetchData = async () => {
-            setIsLoading(true);
-            setError(null);
-            try {
-                // Single API call to the new combined endpoint
-                const data = await api.fetchFullProfile();
-                
-                if (data.success) {
-                    setProfile(data.profile);
-                    setWatchlist(data.watchlist || []);
-                    setFavorites(data.favorites || []);
-                    setActivity(data.activity || []);
-                    setMilestoneData(data.milestoneData);
-                } else {
-                     throw new Error(data.message || 'Failed to fetch user profile.');
-                }
-            } catch (err) {
-                setError(err.message);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-        fetchData();
-    }, [token, authChecked]);
-    
     useEffect(() => {
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
@@ -1123,13 +1141,60 @@ export default function MyProfilePage() {
         { id: 'rewards', label: 'Rewards', icon: Award },
         { id: 'watchlist', label: 'Watchlist', icon: Video },
         { id: 'favorites', label: 'Favorites', icon: Heart },
-        { id: 'activity', label: 'Activity', icon: History },
+        { id: 'recently-watched', label: 'Watch History', icon: History },
+        { id: 'activity', label: 'Comments', icon: MessageSquare },
         { id: 'settings-placeholder', label: 'Settings', icon: Settings },
     ], []);
     
     if (!authChecked) return <div className="bg-[#0B0B0B] min-h-screen" />;
     if (!token) return <LoginRedirect />;
     
+    const renderContent = () => {
+        if (isLoading) {
+            return (
+                <>
+                    <ProfileHeader profile={null} />
+                    <div className="mt-8 space-y-8 divide-y divide-gray-800">
+                        <RewardsSection isLoading={true} />
+                        <ContentSection id="watchlist" title="My Watchlist" isLoading={true} />
+                        <ContentSection id="favorites" title="My Favorites" isLoading={true} />
+                        <ContentSection id="recently-watched" title="Watch History" isLoading={true} />
+                        <ContentSection id="activity" title="Recent Comments" isLoading={true} />
+                    </div>
+                </>
+            );
+        }
+
+        if (error) {
+            return (
+                <div className="py-10">
+                    <ErrorComponent message={error} onRetry={fetchData} />
+                </div>
+            );
+        }
+        
+        return (
+             <>
+                <ProfileHeader profile={profile} onEditClick={() => setIsEditModalOpen(true)} />
+                <div className="mt-8 space-y-8 divide-y divide-gray-800">
+                    <RewardsSection 
+                        milestoneData={milestoneData} 
+                        isLoading={isLoading}
+                        onClaim={handleClaimReward}
+                        claimingBadge={claiming} 
+                        onApplyTag={handleApplyTag}
+                        applyingTag={applyingTag}
+                    />
+                    <ContentSection id="watchlist" title="My Watchlist" data={watchlist} onRemove={handleRemoveFromWatchlist} isLoading={isLoading} onPlayClick={handleAnimeClick} />
+                    <ContentSection id="favorites" title="My Favorites" data={favorites} onRemove={handleRemoveFromFavorites} isLoading={isLoading} onPlayClick={handleAnimeClick} />
+                    <ContentSection id="recently-watched" title="Watch History" data={recentlyWatched} isLoading={isLoading} />
+                    <ContentSection id="activity" title="Recent Comments" data={activity} isLoading={isLoading} />
+                    <div id="settings-placeholder" className="scroll-mt-20 pt-8"></div>
+                </div>
+            </>
+        );
+    };
+
     return (
         <div className="bg-[#0B0B0B] min-h-screen text-gray-300 font-sans">
              <style jsx global>{`
@@ -1137,7 +1202,7 @@ export default function MyProfilePage() {
                 .line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
              `}</style>
              
-            <ProfilePageHeader onMenuClick={() => setIsMenuOpen(true)} onAnimeClick={handleAnimeClick} />
+            <Header onMenuClick={() => setIsMenuOpen(true)} onAnimeClick={handleAnimeClick} />
 
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-8">
                 
@@ -1222,23 +1287,7 @@ export default function MyProfilePage() {
                 </aside>
 
                 <main className="flex-1 min-w-0">
-                    {error && <div className="bg-red-900/50 text-red-300 p-4 rounded-lg mb-6">{error}</div>}
-                    <ProfileHeader profile={profile} onEditClick={() => setIsEditModalOpen(true)} />
-                    
-                    <div className="mt-8 space-y-8 divide-y divide-gray-800">
-                        <RewardsSection 
-                            milestoneData={milestoneData} 
-                            isLoading={isLoading}
-                            onClaim={handleClaimReward}
-                            claimingBadge={claiming} 
-                            onApplyTag={handleApplyTag}
-                            applyingTag={applyingTag}
-                        />
-                        <ContentSection id="watchlist" title="My Watchlist" data={watchlist} onRemove={handleRemoveFromWatchlist} isLoading={isLoading} />
-                        <ContentSection id="favorites" title="My Favorites" data={favorites} onRemove={handleRemoveFromFavorites} isLoading={isLoading} />
-                        <ContentSection id="activity" title="Recent Activity" data={activity} isLoading={isLoading} />
-                        <div id="settings-placeholder" className="scroll-mt-20 pt-8"></div>
-                    </div>
+                    {renderContent()}
                 </main>
             </div>
             

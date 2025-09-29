@@ -1,9 +1,10 @@
 'use client';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Menu, X, CheckCircle, Ticket } from 'lucide-react';
 import { useProfileStore, apiRequest } from '@/lib/profileStore';
 import Header from '@/components/Header'; // Import the shared Header
+import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents';
 
 const ChevronDownIcon = (props) => (
 <svg
@@ -21,6 +22,29 @@ const ChevronDownIcon = (props) => (
     <path d="m6 9 6 6 6-6" />
 </svg>
 );
+
+// --- NEW Skeleton Components ---
+const Skeleton = ({ className }) => (
+    <div className={`animate-pulse rounded-md bg-gray-800/80 ${className}`} />
+);
+
+const TicketListSkeleton = () => (
+    <div className="space-y-3 p-2">
+        {[...Array(3)].map((_, i) => (
+            <div key={i} className="flex justify-between items-center p-4 bg-[#1f1f23] rounded-lg border border-gray-700">
+                <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-4 w-48" />
+                </div>
+                <div className="space-y-2 text-right">
+                    <Skeleton className="h-4 w-16" />
+                    <Skeleton className="h-4 w-20" />
+                </div>
+            </div>
+        ))}
+    </div>
+);
+
 
 const FaqItem = ({ question, answer, isOpen, onClick }) => {
 return (
@@ -200,33 +224,33 @@ const TicketModal = ({ isOpen, onClose }) => {
     );
 };
 
-// --- NEW: Ticket Status Modal ---
 const TicketStatusModal = ({ isOpen, onClose }) => {
     const [tickets, setTickets] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
 
+    const fetchTickets = useCallback(async () => {
+        setIsLoading(true);
+        setError('');
+        try {
+            const response = await apiRequest('/support/my-tickets');
+            if (response.success) {
+                setTickets(response.tickets);
+            } else {
+                throw new Error(response.message || 'Failed to fetch tickets.');
+            }
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setIsLoading(false);
+        }
+    }, []);
+
     useEffect(() => {
         if (isOpen) {
-            const fetchTickets = async () => {
-                setIsLoading(true);
-                setError('');
-                try {
-                    const response = await apiRequest('/support/my-tickets');
-                    if (response.success) {
-                        setTickets(response.tickets);
-                    } else {
-                        throw new Error(response.message || 'Failed to fetch tickets.');
-                    }
-                } catch (err) {
-                    setError(err.message);
-                } finally {
-                    setIsLoading(false);
-                }
-            };
             fetchTickets();
         }
-    }, [isOpen]);
+    }, [isOpen, fetchTickets]);
 
     const getStatusColor = (status) => {
         switch (status) {
@@ -264,11 +288,18 @@ const TicketStatusModal = ({ isOpen, onClose }) => {
                         
                         <div className="max-h-[60vh] overflow-y-auto pr-2">
                             {isLoading ? (
-                                <p className="text-center text-gray-400">Loading tickets...</p>
+                                <TicketListSkeleton />
                             ) : error ? (
-                                <p className="text-center text-red-500">{error}</p>
+                                <div className="py-8"><ErrorComponent message={error} onRetry={fetchTickets} /></div>
                             ) : tickets.length === 0 ? (
-                                <p className="text-center text-gray-400">You haven&apos;t submitted any tickets yet.</p>
+                                <div className="py-8">
+                                <NotFoundComponent 
+                                    title="No Tickets Found"
+                                    message="You haven't submitted any support tickets yet."
+                                    actionText="Close"
+                                    onAction={onClose}
+                                />
+                                </div>
                             ) : (
                                 <table className="w-full text-sm text-left text-gray-400">
                                     <thead className="text-xs text-gray-300 uppercase bg-gray-800/50">
@@ -318,7 +349,7 @@ export default function HelpPage() {
     const faqData = {
         "Account Management": [
         { q: "How do I create an account?", a: "To create an account, click the 'Sign Up' button on the homepage. You can register using your email address or by connecting your Google or Twitter account for a faster experience." },
-        { q: "How can I reset my password?", a: "If you&apos;ve forgotten your password, click on the 'Login' button and then select the 'Forgot Password?' link. Enter your registered email address, and we&apos;ll send you instructions to reset it." },
+        { q: "How can I reset my password?", a: "If you've forgotten your password, click on the 'Login' button and then select the 'Forgot Password?' link. Enter your registered email address, and we'll send you instructions to reset it." },
         { q: "How do I manage my watchlist?", a: "You can add any anime to your watchlist by clicking the 'Add to Watchlist' button on its page. To view or remove titles, navigate to the 'My Watchlist' section in your profile." },
         ],
         "Streaming & Playback": [
@@ -401,3 +432,4 @@ export default function HelpPage() {
         </div>
     );
 }
+

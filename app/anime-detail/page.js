@@ -9,10 +9,11 @@ Play, Star, Bookmark, Heart, AlertCircle, Users, Trophy, Film, Tv, Search, Tag, 
 import { useProfileStore } from '@/lib/profileStore';
 import Login from "../login/page";
 import Header from '@/components/Header'; // Import the Header component
+import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents';
 
 // --- API Service ---
 class AnimeDetailsApiService {
-static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
 static async request(endpoint) {
     const url = `${this.baseUrl}${endpoint}`;
@@ -141,27 +142,29 @@ const AnimeDetailsPage = () => {
     const { watchlist, favorites, toggleWatchlist, toggleFavorites } = useProfileStore();
     const isInWatchlist = watchlist.some(a => a._id === animeId);
     const isInFavorites = favorites.some(a => a._id === animeId);
+    
+    const loadAnimeDetails = useCallback(async () => {
+        if (!animeId) {
+            setError("No Anime ID provided.");
+            setLoading(false);
+            return;
+        }
+        setLoading(true);
+        setError(null); // Reset error on new attempt
+        try {
+            const animeData = await AnimeDetailsApiService.getAnimeDetails(animeId);
+            animeData.genre = Array.isArray(animeData.genre) ? animeData.genre : (animeData.genre?.split(',').map(g => g.trim()) || []);
+            setAnime(animeData);
+        } catch (err) {
+            setError('Failed to load anime details. Please try again.');
+        } finally {
+            setLoading(false);
+        }
+    }, [animeId]);
 
     useEffect(() => {
-        const loadAnimeDetails = async () => {
-            if (!animeId) {
-                setError("No Anime ID provided.");
-                setLoading(false);
-                return;
-            }
-            setLoading(true);
-            try {
-                const animeData = await AnimeDetailsApiService.getAnimeDetails(animeId);
-                animeData.genre = Array.isArray(animeData.genre) ? animeData.genre : (animeData.genre?.split(',').map(g => g.trim()) || []);
-                setAnime(animeData);
-            } catch (err) {
-                setError('Failed to load anime details. Please try again.');
-            } finally {
-                setLoading(false);
-            }
-        };
         loadAnimeDetails();
-    }, [animeId]);
+    }, [loadAnimeDetails]);
 
     const handleWatchNow = () => {
         const firstEpisode = anime.episodes_list?.[0]?.episode_number || 1;
@@ -170,17 +173,23 @@ const AnimeDetailsPage = () => {
 
     if (loading) return <PageSkeleton />;
 
-    if (error || !anime) {
+    if (error) {
         return (
             <div className="min-h-screen bg-[#0B0B0B] flex items-center justify-center p-4">
-                <div className="text-center">
-                    <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
-                    <h2 className="text-xl font-bold text-white mb-2">Something went wrong</h2>
-                    <p className="text-gray-400 mb-4">{error}</p>
-                    <button onClick={() => router.back()} className="bg-[#E50914] hover:bg-red-700 text-white px-6 py-2 rounded-lg">
-                        Go Back
-                    </button>
-                </div>
+               <ErrorComponent message={error} onRetry={loadAnimeDetails} />
+            </div>
+        );
+    }
+    
+    if (!anime) {
+        return (
+            <div className="min-h-screen bg-[#0B0B0B] flex items-center justify-center p-4">
+                <NotFoundComponent 
+                    title="Anime Not Found" 
+                    message="We couldn't find details for this anime. It might have been removed or the ID is incorrect."
+                    actionText="Go Back"
+                    onAction={() => router.back()}
+                />
             </div>
         );
     }

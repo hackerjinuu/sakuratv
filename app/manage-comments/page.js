@@ -1,12 +1,13 @@
 'use client';
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Trash2, MessageSquare, User, Film, Hash, Calendar, Shield, Loader2, AlertCircle, Search, Eye } from 'lucide-react';
 import { useProfileStore, getAuthToken } from '@/lib/profileStore';
 
 // API Service for comment management
 class CommentService {
-    static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+    static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
     static async request(endpoint, options = {}) {
         const url = `${this.baseUrl}${endpoint}`;
@@ -165,7 +166,11 @@ const ManageCommentsPage = () => {
                                                     <p className="text-gray-300 text-sm break-words">{comment.content}</p>
                                                 </div>
                                             </td>
-                                            <td className="p-4 text-sm text-gray-300">{comment.userId.username}</td>
+                                            <td className="p-4 text-sm text-gray-300">
+                                                <Link href={`/public-profile?username=${comment.userId.username}`} className="hover:text-[#E50914] hover:underline transition-colors">
+                                                    {comment.userId.username}
+                                                </Link>
+                                            </td>
                                             <td className="p-4 text-sm text-gray-400">
                                                 <div>{comment.animeId.title}</div>
                                                 <div className="text-xs text-gray-500">Ep. {comment.episodeNumber}</div>
@@ -185,7 +190,11 @@ const ManageCommentsPage = () => {
                                                         <p className="text-gray-400 text-sm break-words">{reply.content}</p>
                                                     </div>
                                                 </td>
-                                                <td className="p-3 text-sm text-gray-400">{reply.userId.username}</td>
+                                                <td className="p-3 text-sm text-gray-400">
+                                                    <Link href={`/public-profile?username=${reply.userId.username}`} className="hover:text-[#E50914] hover:underline transition-colors">
+                                                        {reply.userId.username}
+                                                    </Link>
+                                                </td>
                                                 <td className="p-3 text-sm text-gray-500 italic">Reply</td>
                                                 <td className="p-3 text-sm text-gray-500">{new Date(reply.createdAt).toLocaleString()}</td>
                                                 <td className="p-3">

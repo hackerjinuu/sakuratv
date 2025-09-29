@@ -40,6 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useProfileStore } from '@/lib/profileStore';
+import { ErrorComponent } from '@/components/StatusComponents';
 
 export default function UserProfilePanel() {
   const router = useRouter();
@@ -139,6 +140,12 @@ export default function UserProfilePanel() {
     setMode(prev => prev === 'login' ? 'register' : 'login');
     resetFormState();
   };
+  
+  const handleErrorRetry = () => {
+      setError('');
+      setPassword('');
+      setConfirmPassword('');
+  };
 
   const menuItems = [
     { label: 'Profile', icon: User, action: () => router.push('/my-profile') },
@@ -177,48 +184,55 @@ export default function UserProfilePanel() {
             </DialogDescription>
           </DialogHeader>
           
-          {success && <div className="text-center text-green-400 text-sm p-3 bg-green-900/20 border border-green-700/50 rounded-md">{success}</div>}
-          {error && <div className="text-center text-red-400 text-sm p-3 bg-red-900/20 border border-red-700/50 rounded-md">{error}</div>}
-          
-          <form onSubmit={handleSubmit} id="auth-form" className="space-y-4 w-full pt-2">
-            {mode === 'register' && (
-              <div className="space-y-2">
-                <Label htmlFor="username-register" className="text-gray-300">Username</Label>
-                <Input id="username-register" value={username} onChange={(e) => setUsername(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white focus:border-[#E50914]" placeholder="Choose a username" required disabled={isLoading} />
+          {error ? (
+              <div className="py-4">
+                 <ErrorComponent message={error} onRetry={handleErrorRetry} />
               </div>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="email" className="text-gray-300">Email Address</Label>
-              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white focus:border-[#E50914]" placeholder="you@example.com" required disabled={isLoading} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password" className="text-gray-300">Password</Label>
-              <div className="relative">
-                <Input id="password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white pr-10 focus:border-[#E50914]" placeholder="••••••••" required disabled={isLoading} />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-white" disabled={isLoading}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>
-              </div>
-            </div>
-            {mode === 'register' && (
-              <div className="space-y-2">
-                <Label htmlFor="confirm-password" className="text-gray-300">Confirm Password</Label>
-                 <div className="relative">
-                    <Input id="confirm-password" type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white pr-10 focus:border-[#E50914]" placeholder="••••••••" required disabled={isLoading} />
-                    <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-white" disabled={isLoading}>{showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>
+          ) : success ? (
+             <div className="text-center text-green-400 text-sm p-3 bg-green-900/20 border border-green-700/50 rounded-md">{success}</div>
+          ) : (
+            <>
+              <form onSubmit={handleSubmit} id="auth-form" className="space-y-4 w-full pt-2">
+                {mode === 'register' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="username-register" className="text-gray-300">Username</Label>
+                    <Input id="username-register" value={username} onChange={(e) => setUsername(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white focus:border-[#E50914]" placeholder="Choose a username" required disabled={isLoading} />
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="email" className="text-gray-300">Email Address</Label>
+                  <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white focus:border-[#E50914]" placeholder="you@example.com" required disabled={isLoading} />
                 </div>
-              </div>
-            )}
-          </form>
+                <div className="space-y-2">
+                  <Label htmlFor="password" className="text-gray-300">Password</Label>
+                  <div className="relative">
+                    <Input id="password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white pr-10 focus:border-[#E50914]" placeholder="••••••••" required disabled={isLoading} />
+                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-white" disabled={isLoading}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>
+                  </div>
+                </div>
+                {mode === 'register' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="confirm-password" className="text-gray-300">Confirm Password</Label>
+                     <div className="relative">
+                        <Input id="confirm-password" type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white pr-10 focus:border-[#E50914]" placeholder="••••••••" required disabled={isLoading} />
+                        <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-white" disabled={isLoading}>{showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>
+                    </div>
+                  </div>
+                )}
+              </form>
 
-          <DialogFooter className="flex-col sm:flex-row sm:justify-between sm:items-center pt-4 gap-4">
-            <Button type="submit" form="auth-form" className="w-full sm:w-auto bg-[#E50914] hover:bg-[#E50914]/90 text-white font-medium py-2.5 px-10 disabled:opacity-50 order-1" disabled={isLoading}>
-              {isLoading ? <><Loader2 className="h-5 w-5 animate-spin mr-2" />{mode === 'login' ? 'Signing In...' : 'Creating...'}</> : (mode === 'login' ? 'Sign In' : 'Create Account')}
-            </Button>
-            <div className="text-center sm:text-right order-2">
-              <button onClick={handleModeSwitch} className="font-semibold text-sm text-[#E50914] hover:text-[#E50914]/80 disabled:opacity-50" disabled={isLoading}>
-                {mode === 'login' ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
-              </button>
-            </div>
-          </DialogFooter>
+              <DialogFooter className="flex-col sm:flex-row sm:justify-between sm:items-center pt-4 gap-4">
+                <Button type="submit" form="auth-form" className="w-full sm:w-auto bg-[#E50914] hover:bg-[#E50914]/90 text-white font-medium py-2.5 px-10 disabled:opacity-50 order-1" disabled={isLoading}>
+                  {isLoading ? <><Loader2 className="h-5 w-5 animate-spin mr-2" />{mode === 'login' ? 'Signing In...' : 'Creating...'}</> : (mode === 'login' ? 'Sign In' : 'Create Account')}
+                </Button>
+                <div className="text-center sm:text-right order-2">
+                  <button onClick={handleModeSwitch} className="font-semibold text-sm text-[#E50914] hover:text-[#E50914]/80 disabled:opacity-50" disabled={isLoading}>
+                    {mode === 'login' ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
+                  </button>
+                </div>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     );
@@ -283,3 +297,4 @@ export default function UserProfilePanel() {
     </DropdownMenu>
   );
 }
+
