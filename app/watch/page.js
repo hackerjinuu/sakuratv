@@ -5,7 +5,7 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Play, Maximize, ChevronLeft, ChevronRight, Users, Search, Lightbulb, Star, Bookmark, Heart, RefreshCw, ThumbsUp, MessageSquare, Send, MoreHorizontal, X } from 'lucide-react';
-import Header from '@/Components/Header';
+import Header from '@/components/Header';
 import { useProfileStore, getAuthToken } from '@/lib/profileStore';
 
 // --- Unified API Service ---
