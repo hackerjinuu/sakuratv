@@ -41,8 +41,9 @@ const useClickOutside = (ref, handler) => {
 const apiService = {
   searchAnime: async (query) => {
     if (!query) return [];
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://https://sakuratvbackend.onrender.com:3001/api';
     try {
-        const response = await fetch(`https://sakuratvbackend.onrender.com3001/api/anime/search?q=${encodeURIComponent(query)}&limit=5`);
+        const response = await fetch(`${API_URL}/anime/search?q=${encodeURIComponent(query)}&limit=5`);
         if (!response.ok) throw new Error('Network response was not ok');
         const data = await response.json();
         return data.results || [];

@@ -13,7 +13,7 @@ import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents
 
 // --- API Service ---
 class AnimeDetailsApiService {
-static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com//api';
+static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
 
 static async request(endpoint) {
     const url = `${this.baseUrl}${endpoint}`;
