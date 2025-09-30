@@ -17,7 +17,7 @@ import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents
 // --- IMPROVEMENT: Unified API Service ---
 // All API calls are now consolidated into this single class for consistency and maintainability.
 class ApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
 
   static async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint}`;

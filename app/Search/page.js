@@ -9,7 +9,7 @@ import { useSearchParams, useRouter } from 'next/navigation'; // Import useSearc
 import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents';
 
 // --- API Service for backend communication ---
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com//api';
 
 const apiService = {
   request: async (endpoint, options = {}) => {

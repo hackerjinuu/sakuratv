@@ -178,7 +178,7 @@ export default function AnimeNewsPage() {
         setLoading(true);
         setError(null);
         try {
-            const response = await fetch('http://localhost:3001/api/community/dashboard');
+            const response = await fetch('https://sakuratv-backend.onrender.com/api/community/dashboard');
             if (!response.ok) throw new Error(`Network response was not ok, status: ${response.status}`);
             const data = await response.json();
 
