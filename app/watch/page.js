@@ -11,7 +11,7 @@ import { useProfileStore, getAuthToken } from '@/lib/profileStore';
 // --- Unified API Service ---
 // NOTE: This service is well-structured with retry logic. No changes were needed.
 class ApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
   static async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint}`;
@@ -220,6 +220,35 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorit
     );
 };
 
+const LoginPopup = ({ onClose, onLogin }) => {
+    const popupRef = useRef(null);
+    useClickOutside(popupRef, onClose);
+
+    useEffect(() => {
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.body.style.overflow = 'unset';
+        };
+    }, []);
+
+    return (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fade-in">
+            <div ref={popupRef} className="w-full max-w-sm bg-gradient-to-br from-[#1c1c1f] to-[#121212] border-2 border-[#E50914]/50 rounded-2xl shadow-2xl p-8 text-center animate-slide-up-fade">
+                <h3 className="font-bold text-2xl text-white mb-4">Login Required</h3>
+                <p className="text-gray-300 mb-6">You need to be logged in to perform this action.</p>
+                <div className="flex flex-col gap-4">
+                    <button onClick={onLogin} className="w-full bg-[#E50914] hover:bg-red-700 text-white px-4 py-3 rounded-lg font-semibold transition-transform duration-200 transform hover:scale-105">
+                        Go to Login
+                    </button>
+                    <button onClick={onClose} className="w-full bg-gray-800/80 hover:bg-gray-700/80 text-white px-4 py-3 rounded-lg font-semibold transition-colors">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 
 const AnimeHoverPopup = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
     if (!anime) return null;
@@ -407,11 +436,10 @@ const VideoPlayerSection = React.memo(({ animeDetails, selectedEpisode, onEpisod
 });
 VideoPlayerSection.displayName = 'VideoPlayerSection';
 
-const VotingSection = ({ animeDetails }) => {
+const VotingSection = ({ animeDetails, onAuthRequired }) => {
     const [voteData, setVoteData] = useState({ bad: 0, good: 0, excellent: 0, total: 0 });
     const [userVote, setUserVote] = useState(null);
     const [loading, setLoading] = useState(true);
-    const router = useRouter();
     const { isLoggedIn } = useProfileStore();
 
     const fetchVotes = useCallback(async () => {
@@ -428,7 +456,10 @@ const VotingSection = ({ animeDetails }) => {
     useEffect(() => { fetchVotes(); }, [fetchVotes]);
 
     const handleVote = async (voteType) => {
-        if (!isLoggedIn) { router.push('/login'); return; }
+        if (!isLoggedIn) {
+            if (onAuthRequired) onAuthRequired();
+            return;
+        }
         const oldUserVote = userVote;
         const oldVoteData = { ...voteData };
         try {
@@ -470,13 +501,13 @@ const VotingSection = ({ animeDetails }) => {
     );
 };
 
-const Sidebar = React.memo(({ animeDetails, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite, onAnimeClick }) => {
+const Sidebar = React.memo(({ animeDetails, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite, onAnimeClick, onAuthRequired }) => {
     const [isExpanded, setIsExpanded] = useState(false);
   
     return (
       <aside className="flex flex-col gap-y-6">
           <div className="order-1 lg:order-2">
-            <VotingSection animeDetails={animeDetails} />
+            <VotingSection animeDetails={animeDetails} onAuthRequired={onAuthRequired} />
           </div>
           
           <div className="bg-[#18181B] border border-gray-800 rounded-lg p-4 order-2 lg:order-1">
@@ -567,13 +598,15 @@ const CommentInput = ({ onSubmit, placeholder, userProfileImage }) => {
     );
 };
 
-const CommentItem = ({ comment, onCommentUpdate, currentUserId }) => {
+const CommentItem = ({ comment, onCommentUpdate, currentUserId, onAuthRequired }) => {
     const [showReply, setShowReply] = useState(false);
     const [isContentSpoiler, setIsContentSpoiler] = useState(comment.isSpoiler);
-    const router = useRouter();
 
     const handleLike = async (type, commentId, replyId = null) => {
-        if (!currentUserId) { router.push('/login'); return; }
+        if (!currentUserId) {
+            if (onAuthRequired) onAuthRequired();
+            return;
+        }
         try {
             if (type === 'comment') {
                 await ApiService.likeComment(commentId);
@@ -590,7 +623,10 @@ const CommentItem = ({ comment, onCommentUpdate, currentUserId }) => {
     };
     
     const handleReplySubmit = async (content, isSpoiler) => {
-        if (!currentUserId) { router.push('/login'); return; }
+        if (!currentUserId) {
+            if (onAuthRequired) onAuthRequired();
+            return;
+        }
         try {
             const data = await ApiService.postReply(comment._id, content, isSpoiler);
             onCommentUpdate(data.comment);
@@ -670,14 +706,13 @@ const CommentItem = ({ comment, onCommentUpdate, currentUserId }) => {
     );
 };
 
-const CommentsSection = React.memo(({ animeId, episodeNumber }) => {
+const CommentsSection = React.memo(({ animeId, episodeNumber, onAuthRequired }) => {
     const [comments, setComments] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [sortBy, setSortBy] = useState('newest');
     const [showAllComments, setShowAllComments] = useState(false);
     const { isLoggedIn, user } = useProfileStore();
-    const router = useRouter();
 
     const fetchComments = useCallback(async () => {
         if (!animeId || !episodeNumber) return;
@@ -722,13 +757,13 @@ const CommentsSection = React.memo(({ animeId, episodeNumber }) => {
                 <h2 className="text-xl font-bold text-white">Comments ({comments.length})</h2>
                 <div className="ml-auto flex items-center space-x-2"><select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="bg-gray-800/80 border border-gray-600 rounded-md px-3 py-1.5 text-sm focus:ring-2 focus:ring-[#E50914] focus:outline-none"><option value="newest">Newest</option><option value="popular">Popular</option></select></div>
             </div>
-            <div className="mb-8">{isLoggedIn ? <CommentInput onSubmit={handlePostComment} placeholder="Join the discussion..." userProfileImage={user?.profileImage} /> : <div className="text-center p-4 border border-dashed border-gray-700 rounded-lg"><p className="text-gray-400">You must be logged in to comment.</p><button onClick={() => router.push('/login')} className="mt-2 bg-[#E50914] hover:bg-red-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold">Login</button></div>}</div>
+            <div className="mb-8">{isLoggedIn ? <CommentInput onSubmit={handlePostComment} placeholder="Join the discussion..." userProfileImage={user?.profileImage} /> : <div className="text-center p-4 border border-dashed border-gray-700 rounded-lg"><p className="text-gray-400">You must be logged in to comment.</p><button onClick={onAuthRequired} className="mt-2 bg-[#E50914] hover:bg-red-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold">Login</button></div>}</div>
             {loading && <div className="flex justify-center py-8"><div className="w-8 h-8 animate-spin rounded-full border-2 border-gray-300 border-t-[#E50914]"></div></div>}
             {error && <p className="text-center text-red-400">{error}</p>}
             {!loading && !error && (
               <div className="space-y-6">
                 {visibleComments.length > 0 
-                    ? visibleComments.map((comment) => (<CommentItem key={comment._id} comment={comment} onCommentUpdate={handleCommentUpdate} currentUserId={user?._id} />)) 
+                    ? visibleComments.map((comment) => (<CommentItem key={comment._id} comment={comment} onCommentUpdate={handleCommentUpdate} currentUserId={user?._id} onAuthRequired={onAuthRequired} />)) 
                     : <p className="text-center text-gray-500 py-8">Be the first to comment!</p>}
               </div>
             )}
@@ -781,6 +816,7 @@ const WatchContent = () => {
   const [autoNext, setAutoNext] = useState(true);
   const [isLightOff, setIsLightOff] = useState(false);
   const [selectedAnimeForMobile, setSelectedAnimeForMobile] = useState(null);
+  const [showLoginPopup, setShowLoginPopup] = useState(false);
   
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -822,14 +858,20 @@ const WatchContent = () => {
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleToggleWatchlist = useCallback(async (animeIdToToggle) => {
-    if (!isLoggedIn) { router.push('/login'); return; }
+    if (!isLoggedIn) {
+        setShowLoginPopup(true);
+        return;
+    }
     await toggleWatchlist(animeIdToToggle);
-  }, [isLoggedIn, router, toggleWatchlist]);
+  }, [isLoggedIn, toggleWatchlist]);
 
   const handleToggleFavorite = useCallback(async (animeIdToToggle) => {
-    if (!isLoggedIn) { router.push('/login'); return; }
+    if (!isLoggedIn) {
+        setShowLoginPopup(true);
+        return;
+    }
     await toggleFavorites(animeIdToToggle);
-  }, [isLoggedIn, router, toggleFavorites]);
+  }, [isLoggedIn, toggleFavorites]);
 
   const handleEpisodeSelect = useCallback((epNumber) => {
     setSelectedEpisode(epNumber);
@@ -901,7 +943,7 @@ const WatchContent = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-6 gap-y-8">
             <div className="lg:col-span-8 xl:col-span-9">
               <VideoPlayerSection animeDetails={animeDetails} selectedEpisode={selectedEpisode} onEpisodeSelect={handleEpisodeSelect} onPrev={handlePrevEpisode} onNext={handleNextEpisode} autoPlay={autoPlay} onToggleAutoPlay={handleToggleAutoPlay} autoNext={autoNext} onToggleAutoNext={handleToggleAutoNext} onToggleLight={handleToggleLight} isLightOff={isLightOff} />
-              <CommentsSection animeId={animeDetails?._id} episodeNumber={selectedEpisode} />
+              <CommentsSection animeId={animeDetails?._id} episodeNumber={selectedEpisode} onAuthRequired={() => setShowLoginPopup(true)} />
             </div>
             <div className="lg:col-span-4 xl:col-span-3">
                <Sidebar 
@@ -911,6 +953,7 @@ const WatchContent = () => {
                  onToggleWatchlist={() => animeDetails?._id && handleToggleWatchlist(animeDetails._id)}
                  onToggleFavorite={() => animeDetails?._id && handleToggleFavorite(animeDetails._id)}
                  onAnimeClick={handleAnimeClick}
+                 onAuthRequired={() => setShowLoginPopup(true)}
                />
             </div>
           </div>
@@ -939,6 +982,16 @@ const WatchContent = () => {
             isFavorited={favorites.has(selectedAnimeForMobile._id)}
             onToggleWatchlist={handleToggleWatchlist}
             onToggleFavorite={handleToggleFavorite}
+        />
+      )}
+
+    {showLoginPopup && (
+        <LoginPopup
+            onClose={() => setShowLoginPopup(false)}
+            onLogin={() => {
+                router.push('/');
+                setShowLoginPopup(false);
+            }}
         />
       )}
     </>

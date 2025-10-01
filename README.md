@@ -8,7 +8,7 @@ and then
 
 npm run dev
 
-Open [https://sakuratvbackend.onrender.com3000](https://sakuratvbackend.onrender.com3000) with your browser to see the result.
+Open [http://localhost:30003000](http://localhost:30003000) with your browser to see the result.
 
 You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
 

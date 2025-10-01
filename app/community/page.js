@@ -178,19 +178,30 @@ export default function AnimeNewsPage() {
         setLoading(true);
         setError(null);
         try {
-            const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+            const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
             const response = await fetch(`${API_URL}/community/dashboard`);
             if (!response.ok) throw new Error(`Network response was not ok, status: ${response.status}`);
-            const data = await response.json();
+            
+            const encodedResponse = await response.json();
 
-            if (data.success) {
-                setMainArticle(data.news.mainArticle);
-                setArticles(data.news.articles);
-                setTopComment(data.topComment);
-                setUpcomingAnime(data.upcomingAnime);
-                setSiteUpdates(data.siteUpdates);
+            if (encodedResponse.status === true && typeof encodedResponse.data === 'string') {
+                const decodedString = atob(encodedResponse.data);
+                const data = JSON.parse(decodedString);
+
+                if (data.success) {
+                    setMainArticle(data.news.mainArticle);
+                    setArticles(data.news.articles);
+                    setTopComment(data.topComment);
+                    setUpcomingAnime(data.upcomingAnime);
+                    setSiteUpdates(data.siteUpdates);
+                } else {
+                     throw new Error(data.message || "Failed to process community dashboard data");
+                }
+            } else if(encodedResponse.status === false && typeof encodedResponse.data === 'string') {
+                const errorMessage = atob(encodedResponse.data);
+                throw new Error(errorMessage || 'An error occurred while fetching community data.');
             } else {
-                throw new Error(data.message || "Failed to fetch community dashboard data");
+                throw new Error("Invalid data format received from server.");
             }
         } catch (err) {
             console.error("Failed to fetch community data:", err);
@@ -332,3 +343,4 @@ export default function AnimeNewsPage() {
     </div>
   );
 }
+

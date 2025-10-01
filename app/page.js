@@ -17,7 +17,7 @@ import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents
 // --- IMPROVEMENT: Unified API Service ---
 // All API calls are now consolidated into this single class for consistency and maintainability.
 class ApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
   static async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint}`;
@@ -47,6 +47,37 @@ class ApiService {
             return {};
         }
         const data = await response.json();
+        
+        // --- MODIFICATION START ---
+        // Handle specific encoded dashboard responses
+        if (endpoint.includes('/dashboard')) {
+            if (data.status === true && typeof data.data === 'string') {
+                try {
+                    // Decode Base64 string to JSON string using browser's atob
+                    const decodedString = atob(data.data);
+                    // Parse the JSON string to get the original data object
+                    const decodedData = JSON.parse(decodedString);
+                    // Return the decoded data which includes the 'success' flag and payload
+                    return decodedData; 
+                } catch (e) {
+                    console.error('Failed to decode or parse dashboard data:', e);
+                    throw new Error('Received malformed data from the server.');
+                }
+            } else if (data.status === false && typeof data.data === 'string') {
+                try {
+                    // Decode the Base64 encoded error message
+                    const errorMessage = atob(data.data);
+                    throw new Error(errorMessage);
+                } catch (e) {
+                    throw new Error('Received malformed error message from the server.');
+                }
+            } else if (data.hasOwnProperty('status') && data.hasOwnProperty('data')) {
+                // It looks like an encoded response but is not in the expected format
+                 throw new Error('Unexpected dashboard response format from the server.');
+            }
+        }
+        // --- MODIFICATION END ---
+
         return data.results || data;
       } catch (error) {
         console.error(`API request failed on attempt ${retries + 1}:`, error);
@@ -899,11 +930,11 @@ const HomePage = () => {
 
         if (dashboardData.watchlist) {
             setIsAuthenticated(true);
-            setWatchlist(new Set(dashboardData.watchlist.map(item => item._id)));
+            setWatchlist(new Set(dashboardData.watchlist));
         }
         if (dashboardData.favorites) {
             setIsAuthenticated(true);
-            setFavorites(new Set(dashboardData.favorites.map(item => item._id)));
+            setFavorites(new Set(dashboardData.favorites));
         }
 
       } catch (err) {
@@ -1049,16 +1080,17 @@ const HomePage = () => {
             return (
               <div key={anime._id} className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${currentSlide === index ? 'opacity-100 z-20' : 'opacity-0 z-10'}`}>
                 <div className="relative h-full w-full">
-                  <div className="absolute inset-0 lg:hidden">
-                    <Image src={anime.image_url} alt={anime.title_english || anime.title || 'Featured Anime Background'} layout="fill" objectFit="cover" className="object-center" quality={75} priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
-                    <div className="absolute inset-0 bg-black/60 bg-gradient-to-t from-[#0B0B0B] to-transparent"></div>
-                  </div>
-                  <div className="absolute inset-0 hidden lg:block bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent z-10" />
-                  <div className="absolute right-0 top-1/2 -translate-y-1/2 hidden h-[90%] w-2/3 lg:flex z-10">
-                    <div className="w-full h-full [mask-image:radial-gradient(circle_at_center,rgba(0,0,0,1)_40%,rgba(0,0,0,0)_80%)]">
-                      <Image src={anime.image_url} alt={anime.title_english || anime.title || 'Featured Anime'} layout="fill" objectFit="cover" className="object-center" quality={100} priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
-                    </div>
-                  </div>
+                  <Image
+                    src={anime.image_url}
+                    alt={anime.title_english || anime.title || 'Featured Anime Background'}
+                    layout="fill"
+                    objectFit="cover"
+                    className="object-top"
+                    quality={80}
+                    priority={index === 0}
+                    loading={index === 0 ? 'eager' : 'lazy'}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#0B0B0B] lg:via-[#0B0B0B]/70" />
                   <div className="relative z-30 flex items-center h-full">
                     <div className="container mx-auto px-4 sm:px-6 lg:px-8 w-full">
                       <div className="max-w-md md:max-w-2xl">
@@ -1075,7 +1107,6 @@ const HomePage = () => {
                         </div>
                         <div className="flex items-center gap-2 sm:gap-4">
                           <button onClick={() => handleAnimeClick(anime)} className="bg-[#E50914] hover:bg-red-700 text-white px-3 py-2 sm:px-8 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base"><Play className="w-4 h-4 sm:w-5 sm:h-5" />Watch Now</button>
-                          {/* --- IMPROVEMENT: Consistent Wording --- */}
                           <button onClick={() => handleToggleWatchlist(anime._id)} className={`bg-gray-800/80 hover:bg-gray-700/80 backdrop-blur-sm text-white px-3 py-2 sm:px-6 sm:py-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base border border-gray-600 ${isWatchlisted ? 'bg-red-600/30 !text-red-400' : ''}`} aria-pressed={isWatchlisted}><Bookmark className={`w-4 h-4 sm:w-5 sm:h-5 ${isWatchlisted ? 'fill-current' : ''}`}/>{isWatchlisted ? 'In Watchlist' : 'Add to Watchlist'}</button>
                           <button onClick={() => handleToggleFavorite(anime._id)} className={`bg-gray-800/80 hover:bg-gray-700/80 backdrop-blur-sm text-white p-2 sm:p-3 rounded-lg font-medium flex items-center gap-2 transition-colors text-xs sm:text-base border border-gray-600 ${isFavorited ? 'bg-red-600/30 !text-red-400' : ''}`} title={isFavorited ? 'Favorited' : 'Add to Favorites'} aria-pressed={isFavorited}><Heart className={`w-5 h-5 ${isFavorited ? 'fill-current' : ''}`}/></button>
                         </div>

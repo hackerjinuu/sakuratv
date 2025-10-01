@@ -1,80 +1,62 @@
 'use client';
-import React, { useState, useEffect, Suspense, useCallback, useRef } from 'react';
+import React, { useState, useEffect, Suspense, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import Image from 'next/image';
 import {
-Play, Star, Bookmark, Heart, AlertCircle, Users, Trophy, Film, Tv, Search, Tag, Menu, X
+Play, Star, Bookmark, Heart, Trophy, Film, Tv, Tag
 } from 'lucide-react';
 import { useProfileStore } from '@/lib/profileStore';
-import Login from "../login/page";
-import Header from '@/components/Header'; // Import the Header component
+import Header from '@/components/Header';
 import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents';
 
 // --- API Service ---
 class AnimeDetailsApiService {
-static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
-
-static async request(endpoint) {
-    const url = `${this.baseUrl}${endpoint}`;
+static baseUrl = (() => {
+    const configured = process.env.NEXT_PUBLIC_API_URL;
+    const fallback = 'http://localhost:3001/api';
     try {
-    const response = await fetch(url);
+        const url = new URL(configured || fallback);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Invalid protocol');
+        return url.toString().replace(/\/$/, '');
+    } catch {
+        return fallback;
+    }
+})();
+
+static async request(endpoint, { timeoutMs = 10000 } = {}) {
+    const url = `${this.baseUrl}${endpoint}`;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(new Error('Request timed out')), timeoutMs);
+    try {
+    const response = await fetch(url, { signal: controller.signal, headers: { 'Accept': 'application/json' } });
     if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
     return await response.json();
     } catch (error) {
     console.error('API request failed:', error);
     throw new Error(`Failed to fetch data from ${url}.`);
+    } finally {
+    clearTimeout(timeoutId);
     }
 }
 
 static getAnimeDetails(id) {
     if (!id) throw new Error('Anime ID is required.');
-    return this.request(`/anime/${id}`);
+    const safeId = encodeURIComponent(String(id));
+    return this.request(`/anime/${safeId}`);
 }
 
 static async searchAnime(query, filters = {}) {
     const params = new URLSearchParams({
     q: query || '',
-    page: filters.page || 1,
-    limit: filters.limit || 20
+    page: String(filters.page || 1),
+    limit: String(filters.limit || 20)
     });
     const data = await this.request(`/anime/search?${params.toString()}`);
     return data.results || data || [];
 }
 }
 
-// --- Custom Hooks ---
-const useDebounce = (value, delay) => {
-const [debouncedValue, setDebouncedValue] = useState(value);
-useEffect(() => {
-    const handler = setTimeout(() => {
-    setDebouncedValue(value);
-    }, delay);
-    return () => {
-    clearTimeout(handler);
-    };
-}, [value, delay]);
-return debouncedValue;
-};
-
-const useClickOutside = (ref, handler) => {
-useEffect(() => {
-    const listener = (event) => {
-    if (!ref.current || ref.current.contains(event.target)) {
-        return;
-    }
-    handler(event);
-    };
-
-    document.addEventListener('mousedown', listener);
-    document.addEventListener('touchstart', listener);
-
-    return () => {
-    document.removeEventListener('mousedown', listener);
-    document.removeEventListener('touchstart', listener);
-    };
-}, [ref, handler]);
-};
+// (Removed unused custom hooks for safety and clarity)
 
 
 // --- UI Components ---
@@ -132,16 +114,18 @@ const DetailItem = ({ label, value }) => (
 const AnimeDetailsPage = () => {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const animeId = searchParams.get('id');
+    const animeIdRaw = searchParams.get('id');
+    const animeId = animeIdRaw ? String(animeIdRaw) : '';
 
     const [anime, setAnime] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [showFullDescription, setShowFullDescription] = useState(false);
+    const [imageSrc, setImageSrc] = useState('');
 
     const { watchlist, favorites, toggleWatchlist, toggleFavorites } = useProfileStore();
-    const isInWatchlist = watchlist.some(a => a._id === animeId);
-    const isInFavorites = favorites.some(a => a._id === animeId);
+    const isInWatchlist = watchlist.some(a => String(a._id) === animeId);
+    const isInFavorites = favorites.some(a => String(a._id) === animeId);
     
     const loadAnimeDetails = useCallback(async () => {
         if (!animeId) {
@@ -150,25 +134,37 @@ const AnimeDetailsPage = () => {
             return;
         }
         setLoading(true);
-        setError(null); // Reset error on new attempt
+        setError(null);
+        let isActive = true;
         try {
             const animeData = await AnimeDetailsApiService.getAnimeDetails(animeId);
             animeData.genre = Array.isArray(animeData.genre) ? animeData.genre : (animeData.genre?.split(',').map(g => g.trim()) || []);
+            if (!isActive) return;
             setAnime(animeData);
+            const candidate = animeData.image_url || '';
+            setImageSrc(candidate || 'https://placehold.co/600x900?text=Anime');
         } catch (err) {
+            if (!isActive) return;
             setError('Failed to load anime details. Please try again.');
         } finally {
+            if (!isActive) return;
             setLoading(false);
         }
+        return () => { isActive = false; };
     }, [animeId]);
 
     useEffect(() => {
-        loadAnimeDetails();
+        const cleanup = loadAnimeDetails();
+        return () => {
+            if (typeof cleanup === 'function') cleanup();
+        };
     }, [loadAnimeDetails]);
 
     const handleWatchNow = () => {
+        if (!anime) return;
         const firstEpisode = anime.episodes_list?.[0]?.episode_number || 1;
-        router.push(`/watch?id=${animeId}&episode=${firstEpisode}`);
+        const safeEpisode = Number.isFinite(Number(firstEpisode)) ? Number(firstEpisode) : 1;
+        router.push(`/watch?id=${encodeURIComponent(animeId)}&episode=${safeEpisode}`);
     };
 
     if (loading) return <PageSkeleton />;
@@ -204,13 +200,13 @@ const AnimeDetailsPage = () => {
             {/* Hero Section */}
             <section className="relative min-h-[70vh] md:min-h-[500px] flex items-end">
                 <div className="absolute inset-0">
-                    <Image src={anime.image_url} alt={anime.title} fill style={{ objectFit: "cover" }} className="opacity-30" priority />
+                    <Image src={imageSrc || 'https://placehold.co/1200x600?text=Anime'} alt={anime.title || 'Anime'} fill style={{ objectFit: "cover" }} className="opacity-30" priority onError={() => setImageSrc('https://placehold.co/1200x600?text=Anime')} />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent" />
                 </div>
                 <div className="relative container mx-auto px-4 w-full pb-8 pt-24">
                     <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-center lg:items-end">
                         <div className="w-40 sm:w-56 flex-shrink-0">
-                            <Image src={anime.image_url} alt={anime.title} width={224} height={336} className="w-full h-auto object-cover rounded-xl shadow-2xl border border-gray-700" />
+                            <Image src={imageSrc || 'https://placehold.co/600x900?text=Anime'} alt={anime.title || 'Anime'} width={224} height={336} className="w-full h-auto object-cover rounded-xl shadow-2xl border border-gray-700" onError={() => setImageSrc('https://placehold.co/600x900?text=Anime')} />
                         </div>
                         <div className="flex-1 text-center lg:text-left">
                             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-3 text-white">
@@ -234,10 +230,10 @@ const AnimeDetailsPage = () => {
                                 <button onClick={handleWatchNow} className="bg-[#E50914] hover:bg-red-700 text-white px-6 py-3 rounded-xl font-semibold flex items-center gap-2 transition-colors text-base">
                                     <Play className="w-5 h-5" />Watch Now
                                 </button>
-                                <button onClick={() => toggleWatchlist(animeId)} className={`p-3 rounded-xl transition-colors border ${isInWatchlist ? 'bg-blue-600/80 border-blue-500' : 'bg-gray-800/80 border-gray-600'}`} title={isInWatchlist ? 'In Watchlist' : 'Add to Watchlist'}>
+                                <button onClick={() => animeId && toggleWatchlist(animeId)} className={`p-3 rounded-xl transition-colors border ${isInWatchlist ? 'bg-blue-600/80 border-blue-500' : 'bg-gray-800/80 border-gray-600'}`} title={isInWatchlist ? 'In Watchlist' : 'Add to Watchlist'}>
                                     <Bookmark className="w-5 h-5" />
                                 </button>
-                                <button onClick={() => toggleFavorites(animeId)} className={`p-3 rounded-xl transition-colors border ${isInFavorites ? 'bg-red-600/80 border-red-500' : 'bg-gray-800/80 border-gray-600'}`} title={isInFavorites ? 'In Favorites' : 'Add to Favorites'}>
+                                <button onClick={() => animeId && toggleFavorites(animeId)} className={`p-3 rounded-xl transition-colors border ${isInFavorites ? 'bg-red-600/80 border-red-500' : 'bg-gray-800/80 border-gray-600'}`} title={isInFavorites ? 'In Favorites' : 'Add to Favorites'}>
                                     <Heart className="w-5 h-5" />
                                 </button>
                             </div>
