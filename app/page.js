@@ -651,7 +651,7 @@ const Header = () => {
                     <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors flex-shrink-0">
                         sakuraTV
                     </Link>
-                    <div className="hidden md:flex items-center gap-6 flex-1">
+                    <div className="hidden md:flex items-center gap-6 flex-1 ml-6">
                         <nav className="flex items-center gap-6">
                             <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
                             <Link href="/Search" className="text-gray-300 hover:text-white transition-colors">Search</Link>
@@ -754,6 +754,7 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorit
                 className="w-full max-w-full sm:max-w-md bg-gradient-to-br from-[#1c1c1f] to-[#121212] border-t-2 sm:border-2 border-[#E50914]/50 rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[90vh] flex flex-col animate-slide-up-fade"
             >
                 <div className="relative h-48 sm:h-64 rounded-t-2xl overflow-hidden flex-shrink-0">
+                
                      <Image
                         src={anime.image_url || 'https://placehold.co/400x256/1a1a1a/666666?text=Anime'}
                         alt={anime.title_english || anime.title}
@@ -761,6 +762,7 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorit
                         className="w-full h-full object-cover"
                         onError={(e) => { e.currentTarget.src = 'https://placehold.co/400x256/1a1a1a/666666?text=Anime'; }}
                     />
+                    
                     <div className="absolute inset-0 bg-gradient-to-t from-[#18181B] via-[#18181B]/70 to-transparent" />
                     <button onClick={onClose} className="absolute top-4 right-4 bg-black/60 p-2 rounded-full text-white hover:bg-black/80 transition-colors z-10" aria-label="Close popup">
                         <X className="w-5 h-5" />
@@ -1080,6 +1082,7 @@ const HomePage = () => {
             return (
               <div key={anime._id} className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${currentSlide === index ? 'opacity-100 z-20' : 'opacity-0 z-10'}`}>
                 <div className="relative h-full w-full">
+<<<<<<< HEAD
                   <Image
                     src={anime.image_url}
                     alt={anime.title_english || anime.title || 'Featured Anime Background'}
@@ -1091,9 +1094,21 @@ const HomePage = () => {
                     loading={index === 0 ? 'eager' : 'lazy'}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#0B0B0B] lg:via-[#0B0B0B]/70" />
+=======
+                  <div className="absolute inset-0 lg:hidden">
+                    <Image src={anime.image_url} alt={anime.title_english || anime.title || 'Featured Anime Background'} layout="fill" objectFit="cover" className="object-center" quality={75} priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
+                    <div className="absolute inset-0 bg-black/60 bg-gradient-to-t from-[#0B0B0B] to-transparent"></div>
+                  </div>
+                  <div className="absolute inset-0 hidden lg:block bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent z-10" />
+                  <div className= "absolute right-40 top-1/2 -translate-y-1/2 hidden h-[90%] w-2/9 lg:flex items-center justify-center">
+                    <div className="relative h-[80%] aspect-[2/3] shadow-2xl rounded-2xl overflow-hidden">
+                      <Image src={anime.image_url} alt={anime.title_english || anime.title || 'Featured Anime'} layout="fill" objectFit="cover" className="rounded-2xl" quality={100} priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
+                    </div>
+                  </div>
+>>>>>>> c22105f727a7cc2c65d1d2cdf323d02ec97dd626
                   <div className="relative z-30 flex items-center h-full">
                     <div className="container mx-auto px-4 sm:px-6 lg:px-8 w-full">
-                      <div className="max-w-md md:max-w-2xl">
+                      <div className="max-w-md md:max-w-2xl md:ml-12 lg:ml-20">
                         <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold mb-3 text-white">{anime.title_english || anime.title || 'Unknown Title'}</h1>
                         <p className="text-gray-300 mb-4 leading-relaxed line-clamp-2 sm:line-clamp-3 text-sm">{anime.background || 'No description available.'}</p>
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5">

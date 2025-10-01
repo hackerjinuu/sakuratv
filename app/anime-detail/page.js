@@ -198,6 +198,7 @@ const AnimeDetailsPage = () => {
             <Header />
 
             {/* Hero Section */}
+<<<<<<< HEAD
             <section className="relative min-h-[70vh] md:min-h-[500px] flex items-end">
                 <div className="absolute inset-0">
                     <Image src={imageSrc || 'https://placehold.co/1200x600?text=Anime'} alt={anime.title || 'Anime'} fill style={{ objectFit: "cover" }} className="opacity-30" priority onError={() => setImageSrc('https://placehold.co/1200x600?text=Anime')} />
@@ -241,6 +242,107 @@ const AnimeDetailsPage = () => {
                     </div>
                 </div>
             </section>
+=======
+<section className="relative min-h-[70vh] md:min-h-[300px] flex items-end overflow-hidden">
+  {/* Blurred Background Poster
+  <div
+    className="absolute inset-0 opacity-30"
+    style={{
+      backgroundImage: `url(${anime.image_url})`,
+      backgroundPosition: 'center',
+      backgroundSize: 'cover',
+      backgroundRepeat: 'no-repeat',
+      filter: 'blur(12px)',
+      transform: 'scale(1.2)',
+    }}
+  /> */}
+
+  {/* Gradient Overlay */}
+  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent" />
+
+  {/* Hero Content */}
+  <div className="relative container mx-auto px-4 w-full pb-8 pt-10">
+    <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-center lg:items-end">
+      {/* Anime Poster */}
+      <div className="w-40 sm:w-56 flex-shrink-0">
+        <Image
+          src={anime.image_url}
+          alt={anime.title}
+          width={224}
+          height={336}
+          className="w-full h-auto object-cover rounded-xl shadow-2xl border border-gray-700"
+          priority
+        />
+      </div>
+
+      {/* Anime Info */}
+      <div className="flex-1 text-center lg:text-left">
+        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-3 text-white">
+          {anime.title_english || anime.title}
+        </h1>
+
+        <div className="flex flex-wrap justify-center lg:justify-start items-center gap-x-3 gap-y-2 mb-4 text-gray-300 text-sm">
+          <div className="flex items-center gap-1.5">
+            <Star className="w-4 h-4 text-yellow-400 fill-current" />
+            <span className="font-semibold">{anime.score || 'N/A'}</span>
+          </div>
+          <span className="text-gray-500">•</span>
+          <span>{anime.aired_from_year || 'N/A'}</span>
+          <span className="text-gray-500">•</span>
+          <span className="capitalize">{anime.type || 'TV'}</span>
+          <span className="text-gray-500">•</span>
+          <span>{anime.episodes || '?'} Ep</span>
+        </div>
+
+        {/* Description */}
+        <p className={`text-gray-400 text-sm leading-relaxed mb-4 max-w-3xl mx-auto lg:mx-0 ${!showFullDescription ? 'line-clamp-3' : ''}`}>
+          {anime.background || 'No background information available.'}
+        </p>
+
+        {/* Show More / Less Button */}
+        {anime.background?.length > 200 && (
+          <button
+            onClick={() => setShowFullDescription(!showFullDescription)}
+            className="text-[#E50914] hover:text-red-400 text-sm mb-5 transition-colors"
+          >
+            {showFullDescription ? 'Show Less' : 'Read More'}
+          </button>
+        )}
+
+        {/* Action Buttons */}
+        <div className="flex flex-wrap justify-center lg:justify-start items-center gap-3">
+          <button
+            onClick={handleWatchNow}
+            className="bg-[#E50914] hover:bg-red-700 text-white px-6 py-3 rounded-xl font-semibold flex items-center gap-2 transition-colors text-base"
+          >
+            <Play className="w-5 h-5" />Watch Now
+          </button>
+          <button
+            onClick={() => toggleWatchlist(animeId)}
+            className={`p-3 rounded-xl transition-colors border ${
+              isInWatchlist ? 'bg-blue-600/80 border-blue-500' : 'bg-gray-800/80 border-gray-600'
+            }`}
+            title={isInWatchlist ? 'In Watchlist' : 'Add to Watchlist'}
+          >
+            <Bookmark className="w-5 h-5" />
+          </button>
+          <button
+            onClick={() => toggleFavorites(animeId)}
+            className={`p-3 rounded-xl transition-colors border ${
+              isInFavorites ? 'bg-red-600/80 border-red-500' : 'bg-gray-800/80 border-gray-600'
+            }`}
+            title={isInFavorites ? 'In Favorites' : 'Add to Favorites'}
+          >
+            <Heart className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+            
+>>>>>>> c22105f727a7cc2c65d1d2cdf323d02ec97dd626
 
             {/* Main Content */}
             <main className="container mx-auto px-4 py-8 sm:py-12">

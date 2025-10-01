@@ -149,7 +149,7 @@ const Header = () => {
                         sakuraTV
                     </a>
                     
-                    <div className="hidden md:flex items-center gap-6 flex-1">
+                    <div className="hidden md:flex items-center gap-6 flex-1 ml-6">
                         <nav className="flex items-center gap-6">
                             <a href="/" className="text-gray-300 hover:text-white transition-colors">Home</a>
                             <a href="/Search" className="text-gray-300 hover:text-white transition-colors">Search</a>
