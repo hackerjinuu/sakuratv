@@ -13,6 +13,7 @@ import {
 import Login from "./login/page";
 import { getAuthToken } from '@/lib/profileStore';
 import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents';
+import Header from '@/components/Header';
 
 // --- IMPROVEMENT: Unified API Service ---
 // All API calls are now consolidated into this single class for consistency and maintainability.
@@ -553,141 +554,7 @@ const LazyAnimeCard = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onTogg
   );
 };
 
-const HeaderSearchBar = () => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [showResults, setShowResults] = useState(false);
-  const searchRef = useRef(null);
-  const router = useRouter();
 
-  const debouncedSearchTerm = useDebounce(searchTerm, 300);
-
-  const handleCloseResults = useCallback(() => {
-      setShowResults(false);
-  }, []);
-
-  useClickOutside(searchRef, handleCloseResults);
-
-  const performSearch = useCallback(async (query) => {
-    if (!query.trim()) {
-      setSearchResults([]);
-      setShowResults(false);
-      return;
-    }
-    setIsSearching(true);
-    try {
-      // --- IMPROVEMENT: Uses the unified ApiService class ---
-      const results = await ApiService.searchAnime(query, { limit: 5 });
-      setSearchResults(results || []);
-      setShowResults(true);
-    } catch (error) {
-      console.error('Search failed:', error);
-      setSearchResults([]);
-    } finally {
-      setIsSearching(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    performSearch(debouncedSearchTerm);
-  }, [debouncedSearchTerm, performSearch]);
-
-  const handleInputChange = (e) => setSearchTerm(e.target.value);
-
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    if (searchTerm.trim()) {
-      router.push(`/Search?search=${encodeURIComponent(searchTerm.trim())}`);
-    }
-  };
-
-  return (
-    <div className="relative flex-1 max-w-md mx-4" ref={searchRef}>
-      <form onSubmit={handleSearchSubmit} className="relative">
-        <input
-          type="text"
-          placeholder="Search anime..."
-          value={searchTerm}
-          onChange={handleInputChange}
-          className="w-full px-4 py-2 pl-10 pr-4 bg-gray-800/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E50914] focus:border-transparent transition-all"
-        />
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-        {isSearching && (
-          <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-            <div className="w-4 h-4 animate-spin rounded-full border-2 border-gray-400 border-t-[#E50914]"></div>
-          </div>
-        )}
-      </form>
-      {showResults && searchResults.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-[#18181B] border border-gray-700 rounded-lg shadow-xl z-50 max-h-96 overflow-y-auto">
-          {searchResults.map((anime) => (
-             <Link key={anime._id} href={`/anime-detail?id=${anime._id}`} className="flex items-center gap-3 p-3 hover:bg-gray-700/50 cursor-pointer transition-colors border-b border-gray-700/50 last:border-b-0">
-              <div className="w-12 h-16 flex-shrink-0 rounded overflow-hidden bg-gray-700 relative">
-                <Image src={anime.image_url} alt={anime.title_english || anime.title} layout="fill" className="object-cover" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h4 className="text-white font-medium line-clamp-1 mb-1">{anime.title_english || anime.title}</h4>
-                <div className="flex items-center gap-2 text-xs text-gray-400">
-                  <span>{anime.type}</span> • <span>{anime.aired_from_year}</span>
-                  {anime.score && (<><span>•</span><div className="flex items-center gap-1"><StarIcon className="w-3 h-3 text-yellow-500" /><span>{anime.score}</span></div></>)}
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-const Header = () => {
-    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-    return (
-        <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex items-center justify-between h-16">
-                    <Link href="/" className="text-2xl font-bold text-[#E50914] hover:text-red-400 transition-colors flex-shrink-0">
-                        sakuraTV
-                    </Link>
-                    <div className="hidden md:flex items-center gap-6 flex-1 ml-6">
-                        <nav className="flex items-center gap-6">
-                            <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
-                            <Link href="/Search" className="text-gray-300 hover:text-white transition-colors">Search</Link>
-                            <Link href="/community" className="text-gray-300 font-medium">Community</Link>
-                        </nav>
-                        <HeaderSearchBar />
-                    </div>
-                    <div className="flex items-center gap-4">
-                        <Link href="/Search" className="md:hidden text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
-                            <Search className="w-5 h-5" />
-                        </Link>
-                        <Login />
-                        <button
-                            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                            className="md:hidden p-2 text-gray-400 hover:text-white" aria-label="Toggle mobile menu">
-                            {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-6 h-6" />}
-                        </button>
-                    </div>
-                </div>
-
-                {isMobileMenuOpen && (
-                    <div className="md:hidden border-t border-gray-700 py-4">
-                        <div className="space-y-4">
-                            <HeaderSearchBar />
-                            <nav className="flex flex-col space-y-3">
-                                <Link href="/" className="text-gray-300 hover:text-white transition-colors" onClick={() => setIsMobileMenuOpen(false)}>Home</Link>
-                                <Link href="/Search" className="text-gray-300 hover:text-white transition-colors" onClick={() => setIsMobileMenuOpen(false)}>Browse</Link>
-                                <Link href="/community" className="text-[#E50914] font-medium" onClick={() => setIsMobileMenuOpen(false)}>Community</Link>
-                            </nav>
-                        </div>
-                    </div>
-                )}
-            </div>
-        </header>
-    );
-};
 
 // --- IMPROVEMENT: Welcome Popup with "Don't show again" functionality ---
 const WelcomePopup = ({ onClose, onDontShowAgain }) => {
@@ -1076,36 +943,39 @@ const HomePage = () => {
 
       {trendingAnimeForSlider.length > 0 && (
         <section className="relative h-[60vh] md:h-[500px] overflow-hidden bg-[#0B0B0B]">
+          {/* Permanent background image */}
+          <Image
+  src="/Jujutsu kaisen.jpeg"
+  alt="Jujutsu Kaisen background"
+  width={1170}
+  height={200}
+  objectFit="cover"
+  className="object-center"
+  style={{ transform: 'rotate(270deg) translate(1000px, 150px)' }}  // Rotate 270 degrees and move 50px right, 100px down
+  quality={75}
+  priority
+/>
+
+
+          {/* Overlay for readability */}
+          <div className="absolute inset-0 bg-black/10 bg-gradient-to-t from-[#e29595] via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#0B0B0B] lg:via-[#0B0B0B]/80 lg:to-transparent" />
+
           {trendingAnimeForSlider.map((anime, index) => {
             const isWatchlisted = watchlist.has(anime._id);
             const isFavorited = favorites.has(anime._id);
             return (
               <div key={anime._id} className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${currentSlide === index ? 'opacity-100 z-20' : 'opacity-0 z-10'}`}>
                 <div className="relative h-full w-full">
-<<<<<<< HEAD
-                  <Image
-                    src={anime.image_url}
-                    alt={anime.title_english || anime.title || 'Featured Anime Background'}
-                    layout="fill"
-                    objectFit="cover"
-                    className="object-top"
-                    quality={80}
-                    priority={index === 0}
-                    loading={index === 0 ? 'eager' : 'lazy'}
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#0B0B0B] lg:via-[#0B0B0B]/70" />
-=======
                   <div className="absolute inset-0 lg:hidden">
                     <Image src={anime.image_url} alt={anime.title_english || anime.title || 'Featured Anime Background'} layout="fill" objectFit="cover" className="object-center" quality={75} priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
                     <div className="absolute inset-0 bg-black/60 bg-gradient-to-t from-[#0B0B0B] to-transparent"></div>
                   </div>
-                  <div className="absolute inset-0 hidden lg:block bg-gradient-to-r from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent z-10" />
+                   {/* Dyanmic Poster */}
                   <div className= "absolute right-40 top-1/2 -translate-y-1/2 hidden h-[90%] w-2/9 lg:flex items-center justify-center">
                     <div className="relative h-[80%] aspect-[2/3] shadow-2xl rounded-2xl overflow-hidden">
                       <Image src={anime.image_url} alt={anime.title_english || anime.title || 'Featured Anime'} layout="fill" objectFit="cover" className="rounded-2xl" quality={100} priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
                     </div>
                   </div>
->>>>>>> c22105f727a7cc2c65d1d2cdf323d02ec97dd626
                   <div className="relative z-30 flex items-center h-full">
                     <div className="container mx-auto px-4 sm:px-6 lg:px-8 w-full">
                       <div className="max-w-md md:max-w-2xl md:ml-12 lg:ml-20">
@@ -1193,3 +1063,4 @@ const HomePage = () => {
 };
 
 export default HomePage;
+
