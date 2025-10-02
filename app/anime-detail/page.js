@@ -62,9 +62,6 @@ static async searchAnime(query, filters = {}) {
 }
 }
 
-// (Removed unused custom hooks for safety and clarity)
-
-
 // --- UI Components ---
 
 const Skeleton = ({ className }) => (
@@ -220,6 +217,14 @@ const useClickOutside = (ref, handler) => {
 // Mobile popup component
 const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
     const popupRef = useRef(null);
+    
+    // FIX: Moved useMemo hook to the top level of the component.
+    // It's now called on every render, before any potential early returns.
+    const genreArray = useMemo(() => (
+        anime?.genres && typeof anime.genres === 'string' 
+        ? anime.genres.split(',').map(g => g.trim()) 
+        : []
+    ), [anime?.genres]);
 
     useClickOutside(popupRef, onClose);
 
@@ -233,11 +238,6 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorit
     if (!anime) return null;
 
     const synopsis = anime.background || 'No synopsis available.';
-    const genreArray = useMemo(() => (
-        anime?.genres && typeof anime.genres === 'string' 
-        ? anime.genres.split(',').map(g => g.trim()) 
-        : []
-    ), [anime?.genres]);
 
     return (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
