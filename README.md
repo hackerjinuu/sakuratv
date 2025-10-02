@@ -1,7 +1,7 @@
 ## " installation "
 
 
-first delete the node module
+first delete the node module and
 after run command npm install
 
 and then 
