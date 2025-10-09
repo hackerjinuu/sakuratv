@@ -180,29 +180,30 @@ export default function AnimeNewsPage() {
         try {
             const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
             const response = await fetch(`${API_URL}/community/dashboard`);
-            if (!response.ok) throw new Error(`Network response was not ok, status: ${response.status}`);
-            
-            const encodedResponse = await response.json();
-
-            if (encodedResponse.status === true && typeof encodedResponse.data === 'string') {
-                const decodedString = atob(encodedResponse.data);
-                const data = JSON.parse(decodedString);
-
-                if (data.success) {
-                    setMainArticle(data.news.mainArticle);
-                    setArticles(data.news.articles);
-                    setTopComment(data.topComment);
-                    setUpcomingAnime(data.upcomingAnime);
-                    setSiteUpdates(data.siteUpdates);
-                } else {
-                     throw new Error(data.message || "Failed to process community dashboard data");
+            if (!response.ok) {
+                // Try to get a meaningful error message from the response body
+                let errorMsg = `Network response was not ok, status: ${response.status}`;
+                try {
+                    const errorData = await response.json();
+                    errorMsg = errorData.message || errorData.error || errorMsg;
+                } catch (e) {
+                    // Ignore if response body is not JSON
                 }
-            } else if(encodedResponse.status === false && typeof encodedResponse.data === 'string') {
-                const errorMessage = atob(encodedResponse.data);
-                throw new Error(errorMessage || 'An error occurred while fetching community data.');
-            } else {
-                throw new Error("Invalid data format received from server.");
+                throw new Error(errorMsg);
             }
+            
+            const data = await response.json();
+
+            if (data.success) {
+                setMainArticle(data.news.mainArticle);
+                setArticles(data.news.articles);
+                setTopComment(data.topComment);
+                setUpcomingAnime(data.upcomingAnime);
+                setSiteUpdates(data.siteUpdates);
+            } else {
+                 throw new Error(data.message || "Failed to process community dashboard data");
+            }
+
         } catch (err) {
             console.error("Failed to fetch community data:", err);
             setError(err.message || 'An unexpected error occurred while fetching data.');
@@ -210,6 +211,7 @@ export default function AnimeNewsPage() {
             setLoading(false);
         }
     }, []);
+
 
     useEffect(() => {
         fetchCommunityData();

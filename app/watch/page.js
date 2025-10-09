@@ -400,12 +400,69 @@ EpisodeList.displayName = 'EpisodeList';
 
 const VideoPlayerSection = React.memo(({ animeDetails, selectedEpisode, onEpisodeSelect, onPrev, onNext, autoPlay, onToggleAutoPlay, autoNext, onToggleAutoNext, onToggleLight, isLightOff }) => {
     const [currentServer, setCurrentServer] = useState('HD-1');
+    const [showRealPlayer, setShowRealPlayer] = useState(false);
+    const [isPlayerLoading, setIsPlayerLoading] = useState(false);
     const currentEpisodeData = animeDetails.episodes_list?.find(e => e.episode_number === selectedEpisode);
+    const videoUrl = currentEpisodeData?.video_url;
+
+    const handlePlayClick = () => {
+        if (videoUrl) {
+            setIsPlayerLoading(true);
+            setShowRealPlayer(true);
+        }
+    };
+
+    const handlePlayerLoad = () => {
+        setIsPlayerLoading(false);
+    };
+
+    useEffect(() => {
+        setShowRealPlayer(false);
+        setIsPlayerLoading(false);
+    }, [selectedEpisode, animeDetails]);
 
     return (
         <div className={`bg-[#18181B] border border-gray-800 rounded-lg overflow-hidden transition-all duration-300 ${isLightOff ? 'shadow-2xl shadow-red-500/20' : ''}`}>
           <div className={`aspect-video relative bg-black ${isLightOff ? 'relative z-50' : ''}`}>
-            <iframe className="w-full h-full" src={currentEpisodeData?.video_url || "https://www.youtube.com/embed/dQw4w9WgXcQ"} title="Video player" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen></iframe>
+            {isPlayerLoading && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black z-20">
+                    <div className="w-12 h-12 animate-spin rounded-full border-4 border-gray-700 border-t-[#E50914]"></div>
+                </div>
+            )}
+            {showRealPlayer && videoUrl ? (
+                <iframe
+                    className={`w-full h-full transition-opacity duration-300 ${isPlayerLoading ? 'opacity-0' : 'opacity-100'}`}
+                    src={videoUrl}
+                    title="Video player"
+                    frameBorder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    onLoad={handlePlayerLoad}>
+                </iframe>
+            ) : (
+                <div
+                    className="w-full h-full flex items-center justify-center cursor-pointer bg-cover bg-center"
+                    style={{ backgroundImage: `url(${animeDetails.image_url || 'https://placehold.co/1280x720/1a1a1a/666666?text=No+Preview'})` }}
+                    onClick={handlePlayClick}
+                >
+                    <div className="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+                    <div className="relative z-10 flex flex-col items-center text-white p-4">
+                        {!videoUrl ? (
+                             <div className="bg-black/70 p-4 rounded-lg text-center">
+                                <h3 className="text-xl font-bold mb-2">Video Not Available</h3>
+                                <p className="text-gray-300">We couldn't find a video source for this episode. Please try another server or check back later.</p>
+                            </div>
+                        ) : (
+                             <button
+                                className="bg-[#E50914]/80 hover:bg-[#E50914] text-white p-5 rounded-full transition-all duration-300 transform hover:scale-110 shadow-lg shadow-black/50"
+                                aria-label="Play video"
+                            >
+                                <Play className="w-10 h-10 ml-1" />
+                            </button>
+                        )}
+                    </div>
+                </div>
+            )}
           </div>
            <div>
               <div className="p-4 space-y-4">
@@ -1012,3 +1069,4 @@ const AnimeStreamingPage = () => {
 };
 
 export default AnimeStreamingPage;
+
