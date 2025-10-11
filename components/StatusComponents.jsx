@@ -107,19 +107,19 @@ const Button = ({ children, onClick, className }) => (
 );
 
 
-export function ErrorComponent() {
+export function ErrorComponent({ message, onRetry }) {
   const [isOpen, setIsOpen] = React.useState(true);
   const timeoutRef = React.useRef(null);
 
   // This function closes the popup and sets a timer to reopen it.
-  const handleCloseAndRetry = () => {
+  const handleClose = () => {
     setIsOpen(false);
     if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
     }
     timeoutRef.current = setTimeout(() => {
         setIsOpen(true);
-    }, 10000);
+    }, 10000); // Re-opens after 10 seconds
   };
 
   // Cleans up the timeout if the component unmounts.
@@ -144,24 +144,22 @@ export function ErrorComponent() {
           <AlertDialogHeader>
             <div className="flex items-center space-x-2">
               <AlertCircle />
-              <AlertDialogTitle>Backend Service Unavailable</AlertDialogTitle>
+              <AlertDialogTitle>An Error Occurred</AlertDialogTitle>
             </div>
             <AlertDialogDescription>
-              We're unable to connect to our backend services at the moment. This might be due to scheduled maintenance or an unexpected outage. Please try again in a few minutes.
+              {message || "We're unable to connect to our backend services at the moment. This might be due to scheduled maintenance or an unexpected outage. Please try again in a few minutes."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
              <Button
-                onClick={handleCloseAndRetry}
+                onClick={handleClose}
                 className="border border-gray-600 bg-transparent hover:bg-gray-700/50"
-                // Changed button style
             >
                 Close
             </Button>
             <Button
-                onClick={() => window.location.reload()}
+                onClick={onRetry || (() => window.location.reload())}
                 className="bg-[#E50914] text-white hover:bg-red-700"
-                // Changed button style
             >
                 Retry
             </Button>
