@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Star, Play, Plus, Search, Menu, X, Share2, Bookmark, Heart, AlertCircle } from 'lucide-react';
 import Header from '@/components/Header'; // Import the shared Header
 import { useSearchParams, useRouter } from 'next/navigation'; // Import useSearchParams and useRouter
-import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents';
+import { ErrorComponent, EmptyStateComponent } from '@/components/StatusComponents';
 
 // --- API Service for backend communication ---
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
@@ -598,7 +598,7 @@ function SearchPageContent() {
                   <><div className={`grid gap-6 ${view === 'grid' ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5' : 'grid-cols-1 md:grid-cols-2'}`}>{animeList.map(anime => <AnimeCard key={anime._id} anime={anime} onAnimeClick={handleAnimeClick} isFavorited={favorites.includes(anime._id)} isWatchlisted={watchlist.includes(anime._id)} onToggleFavorite={toggleFavorites} onToggleWatchlist={toggleWatchlist} />)}</div><Pagination currentPage={pagination.currentPage} totalPages={pagination.totalPages} totalResults={pagination.totalResults} onPageChange={handlePageChange} /></>
                 ) : (
                   <div className="py-8">
-                    <NotFoundComponent 
+                    <EmptyStateComponent
                       title="No Anime Found"
                       message="We couldn't find any anime matching your criteria."
                       actionText="Clear All Filters"

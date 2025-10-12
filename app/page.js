@@ -618,9 +618,9 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorit
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
             <div
                 ref={popupRef}
-                className="w-full max-w-full sm:max-w-md bg-gradient-to-br from-[#1c1c1f] to-[#121212] border-t-2 sm:border-2 border-[#E50914]/50 rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[90vh] flex flex-col animate-slide-up-fade"
+                className="w-full max-w-full sm:max-w-md bg-gradient-to-br from-[#1c1c1f] to-[#121212] border-t-2 sm:border-2 border-[#E50914]/50 rounded-t-2xl sm:rounded-2xl shadow-2xl h-[100vh] sm:h-auto sm:max-h-[90vh] flex flex-col animate-slide-up-fade"
             >
-                <div className="relative h-48 sm:h-64 rounded-t-2xl overflow-hidden flex-shrink-0">
+                <div className="relative h-120 sm:h-64 rounded-t-2xl overflow-hidden flex-shrink-0 mt-0 sm:mt-0">
                 
                      <Image
                         src={anime.image_url || 'https://placehold.co/400x256/1a1a1a/666666?text=Anime'}
