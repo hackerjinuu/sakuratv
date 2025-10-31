@@ -518,7 +518,7 @@ export default function AnimeNewsPage() {
         setLoading(true);
         setError(null);
         try {
-            const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com//api';
+            const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
             const response = await fetch(`${API_URL}/community/dashboard`);
             if (!response.ok) {
                 let errorMsg = `Network response was not ok, status: ${response.status}`;
@@ -555,7 +555,7 @@ export default function AnimeNewsPage() {
     const fetchRecentReviews = useCallback(async () => {
         setReviewsLoading(true);
         try {
-            const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com//api';
+            const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
             const response = await fetch(`${API_URL}/reviews/anime/recent?limit=10`);
             if (response.ok) {
                 const data = await response.json();

@@ -11,7 +11,7 @@ import { getAuthToken } from '@/lib/profileStore';
 
 // --- API Service (adapted from home page) ---
 class ApiService {
-    static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com//api';
+    static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
 
     static async request(endpoint, options = {}) {
         const url = `${this.baseUrl}${endpoint}`;

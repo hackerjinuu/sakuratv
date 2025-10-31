@@ -11,7 +11,7 @@ import { useProfileStore, getAuthToken } from '@/lib/profileStore';
 // --- Unified API Service ---
 // NOTE: This service is well-structured with retry logic. No changes were needed.
 class ApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com//api';
+  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
 
   static async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint}`;

@@ -14,7 +14,7 @@ import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents
 class AnimeDetailsApiService {
 static baseUrl = (() => {
     const configured = process.env.NEXT_PUBLIC_API_URL;
-    const fallback = 'https://sakuratv-backend.onrender.com//api';
+    const fallback = 'https://sakuratv-backend.onrender.com/api';
     try {
         const url = new URL(configured || fallback);
         if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Invalid protocol');
