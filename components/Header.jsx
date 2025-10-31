@@ -69,7 +69,7 @@ const HeaderSearchBar = () => {
     setIsSearching(true);
     try {
       // --- IMPROVEMENT: Uses the unified ApiService class ---
-      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com//api';
       const response = await fetch(`${baseUrl}/anime/search?q=${encodeURIComponent(query)}&limit=5`);
       if (!response.ok) throw new Error('Network response was not ok');
       const data = await response.json();

@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import {
-Play, Star, Bookmark, Heart, Trophy, Film, Tv, Tag, X, RefreshCw, Plus, Share2
+Play, Star, Bookmark, Heart, Trophy, Film, Tv, Tag, X, RefreshCw, Plus, Share2, Calendar, Book, Clock, Building, Activity
 } from 'lucide-react';
 import { useProfileStore } from '@/lib/profileStore';
 import Header from '@/components/Header';
@@ -14,7 +14,7 @@ import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents
 class AnimeDetailsApiService {
 static baseUrl = (() => {
     const configured = process.env.NEXT_PUBLIC_API_URL;
-    const fallback = 'http://localhost:3001/api';
+    const fallback = 'https://sakuratv-backend.onrender.com//api';
     try {
         const url = new URL(configured || fallback);
         if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Invalid protocol');
@@ -65,51 +65,106 @@ static async searchAnime(query, filters = {}) {
 // --- UI Components ---
 
 const Skeleton = ({ className }) => (
-<div className={`animate-pulse rounded-md bg-gray-700/50 ${className}`} />
+<div className={`animate-pulse rounded-md bg-gradient-to-r from-gray-700/30 via-gray-600/30 to-gray-700/30 bg-[length:200%_100%] ${className}`} />
 );
 
 const PageSkeleton = () => (
     <div className="min-h-screen bg-[#0B0B0B] text-gray-300">
         <Header />
-        <section className="relative min-h-[50vh] md:min-h-[400px] flex items-end p-4">
+        
+        {/* Hero Section Skeleton */}
+        <section className="relative min-h-[80vh] flex items-end overflow-hidden">
             <Skeleton className="absolute inset-0" />
-            <div className="relative container mx-auto w-full pb-8 pt-24">
-                <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-center md:items-end">
-                    <Skeleton className="w-36 h-56 sm:w-48 sm:h-72 rounded-lg flex-shrink-0" />
-                    <div className="flex-1 text-center md:text-left space-y-4 w-full">
-                        <Skeleton className="h-10 w-3/4 mx-auto md:mx-0" />
-                        <Skeleton className="h-6 w-2/3 mx-auto md:mx-0" />
-                        <Skeleton className="h-4 w-full" />
-                        <div className="flex gap-3 justify-center md:justify-start">
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/90 to-[#0B0B0B]/50" />
+            
+            <div className="relative container mx-auto px-4 w-full pb-12 pt-16">
+                <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-center lg:items-end">
+                    {/* Poster Skeleton */}
+                    <div className="w-48 sm:w-64 lg:w-72 flex-shrink-0">
+                        <Skeleton className="w-full h-[432px] rounded-2xl" />
+                    </div>
+                    
+                    {/* Info Skeleton */}
+                    <div className="flex-1 text-center lg:text-left space-y-6">
+                        <div className="space-y-3">
+                            <Skeleton className="h-12 w-3/4 mx-auto lg:mx-0" />
+                            <Skeleton className="h-6 w-1/2 mx-auto lg:mx-0" />
+                        </div>
+                        
+                        <div className="flex flex-wrap justify-center lg:justify-start gap-3">
+                            {[...Array(4)].map((_, i) => (
+                                <Skeleton key={i} className="h-8 w-20 rounded-full" />
+                            ))}
+                        </div>
+                        
+                        <div className="space-y-2">
+                            {[...Array(3)].map((_, i) => (
+                                <Skeleton key={i} className="h-4 w-full" />
+                            ))}
+                        </div>
+                        
+                        <div className="flex flex-wrap justify-center lg:justify-start gap-4">
                             <Skeleton className="h-12 w-32" />
+                            <Skeleton className="h-12 w-12" />
+                            <Skeleton className="h-12 w-12" />
                             <Skeleton className="h-12 w-12" />
                         </div>
                     </div>
                 </div>
             </div>
         </section>
-        <main className="container mx-auto p-4 py-8">
+        
+        {/* Main Content Skeleton */}
+        <main className="container mx-auto px-4 py-8 sm:py-12">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 space-y-6"><Skeleton className="h-64 w-full rounded-xl" /></div>
-                <div className="space-y-6"><Skeleton className="h-64 w-full rounded-xl" /></div>
+                <div className="lg:col-span-2 space-y-8">
+                    <Skeleton className="h-48 w-full rounded-2xl" />
+                    <Skeleton className="h-64 w-full rounded-2xl" />
+                    <Skeleton className="h-32 w-full rounded-2xl" />
+                </div>
+                <div className="space-y-6">
+                    <Skeleton className="h-48 w-full rounded-2xl" />
+                    <Skeleton className="h-32 w-full rounded-2xl" />
+                </div>
             </div>
         </main>
+        
+        {/* Recommendations Skeleton */}
+        <section className="container mx-auto px-4 py-12">
+            <div className="mb-8">
+                <Skeleton className="h-8 w-64 mb-4" />
+                <Skeleton className="h-6 w-96" />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
+                {[...Array(12)].map((_, i) => (
+                    <SkeletonCard key={i} />
+                ))}
+            </div>
+        </section>
     </div>
 );
 
-const InfoCard = ({ title, icon, children }) => (
-    <div className="bg-[#18181B] rounded-xl p-4 sm:p-6 border border-gray-700/50">
-        <h2 className="text-xl sm:text-2xl font-bold text-white mb-4 flex items-center gap-3">
-            {icon} {title}
-        </h2>
+const InfoCard = ({ title, icon, children, className = "" }) => (
+    <div className={`bg-gradient-to-br from-[#18181B] to-[#1a1a1d] rounded-2xl p-6 sm:p-8 border border-gray-700/50 hover:border-gray-600/50 transition-all duration-300 shadow-xl ${className}`}>
+        <div className="flex items-center gap-3 mb-6">
+            <div className="p-2 bg-[#E50914]/20 rounded-lg border border-[#E50914]/30">
+                {icon}
+            </div>
+            <h2 className="text-xl sm:text-2xl font-bold text-white">
+                {title}
+            </h2>
+        </div>
         {children}
     </div>
 );
 
-const DetailItem = ({ label, value }) => (
-    <div className="flex justify-between items-start py-2 border-b border-gray-700/30">
-        <span className="text-gray-400 text-sm">{label}</span>
-        <span className="text-white font-medium text-sm text-right">{value || 'N/A'}</span>
+const DetailItem = ({ label, value, icon }) => (
+    <div className="group flex justify-between items-start py-3 px-4 rounded-lg hover:bg-gray-800/30 transition-colors duration-200">
+        <div className="flex items-center gap-3">
+            {icon && <div className="text-gray-500 group-hover:text-gray-400 transition-colors">{icon}</div>}
+            <span className="text-gray-400 text-sm font-medium">{label}</span>
+        </div>
+        <span className="text-white font-semibold text-sm text-right max-w-[60%]">{value || 'N/A'}</span>
     </div>
 );
 
@@ -433,89 +488,206 @@ const AnimeDetailsPage = () => {
                 .animate-slide-up-fade { animation: slide-up-fade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
                 .no-scrollbar::-webkit-scrollbar { display: none; }
                 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+                
+                /* Enhanced mobile touch interactions */
+                @media (max-width: 768px) {
+                    .touch-target { min-height: 44px; min-width: 44px; }
+                    .mobile-text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+                    .mobile-text-base { font-size: 1rem; line-height: 1.5rem; }
+                    .mobile-text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+                    .mobile-text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+                    .mobile-text-2xl { font-size: 1.5rem; line-height: 2rem; }
+                    .mobile-text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+                    .mobile-p-2 { padding: 0.5rem; }
+                    .mobile-p-3 { padding: 0.75rem; }
+                    .mobile-p-4 { padding: 1rem; }
+                    .mobile-p-6 { padding: 1.5rem; }
+                    .mobile-gap-2 { gap: 0.5rem; }
+                    .mobile-gap-3 { gap: 0.75rem; }
+                    .mobile-gap-4 { gap: 1rem; }
+                    .mobile-gap-6 { gap: 1.5rem; }
+                }
+                
+                /* Smooth scrolling for mobile */
+                @media (max-width: 768px) {
+                    html { scroll-behavior: smooth; }
+                    .mobile-scroll-snap { scroll-snap-type: y mandatory; }
+                    .mobile-scroll-snap > * { scroll-snap-align: start; }
+                }
+                
+                /* Better focus states for accessibility */
+                .focus-visible:focus-visible { 
+                    outline: 2px solid #E50914; 
+                    outline-offset: 2px; 
+                }
+                
+                /* Improved button hover states for touch devices */
+                @media (hover: none) {
+                    .hover\:bg-red-700:hover { background-color: #b91c1c; }
+                    .hover\:bg-gray-700\/80:hover { background-color: rgba(55, 65, 81, 0.8); }
+                    .hover\:text-white:hover { color: white; }
+                    .hover\:scale-105:hover { transform: scale(1.05); }
+                }
             `}</style>
             <Header />
 
             {/* Hero Section */}
-<section className="relative min-h-[70vh] md:min-h-[300px] flex items-end overflow-hidden">
-  {/* Gradient Overlay */}
-  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent" />
+<section className="relative min-h-[60vh] md:min-h-[70vh] flex items-end overflow-hidden">
+  {/* Background Image */}
+  <div className="absolute inset-0">
+    <Image
+      src={anime.image_url || 'https://placehold.co/1920x1080?text=Anime'}
+      alt={anime.title}
+      fill
+      className="object-cover scale-110 blur-sm"
+      priority
+      onError={(e) => e.currentTarget.src = 'https://placehold.co/1920x1080?text=Anime'}
+    />
+  </div>
+  
+  {/* Gradient Overlays */}
+  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/0 to-[#0B0B0B]/20" />
+  <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0B]/0 via-transparent to-[#0B0B0B]/0" />
 
   {/* Hero Content */}
-  <div className="relative container mx-auto px-4 w-full pb-8 pt-10">
+  <div className="relative container mx-auto px-4 sm:px-6 lg:px-8 w-full pb-8 pt-12">
     <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-center lg:items-end">
       {/* Anime Poster */}
-      <div className="w-40 sm:w-56 flex-shrink-0">
-        <Image
-          src={anime.image_url || 'https://placehold.co/224x336?text=Image'}
-          alt={anime.title}
-          width={224}
-          height={336}
-          className="w-full h-auto object-cover rounded-xl shadow-2xl border border-gray-700"
-          priority
-          onError={(e) => e.currentTarget.src = 'https://placehold.co/224x336?text=Image'}
-        />
+      <div className="w-32 sm:w-40 md:w-48 lg:w-56 flex-shrink-0 relative group">
+        <div className="relative overflow-hidden rounded-xl shadow-2xl border border-gray-700/50 group-hover:border-[#E50914]/50 transition-all duration-300">
+          <Image
+            src={anime.image_url || 'https://placehold.co/224x336?text=Image'}
+            alt={anime.title}
+            width={224}
+            height={336}
+            className="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-105"
+            priority
+            onError={(e) => e.currentTarget.src = 'https://placehold.co/224x336?text=Image'}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+        </div>
+        
+        {/* Status Badge */}
+        {anime.status && (
+          <div className="absolute -top-2 -right-2">
+            <span className={`px-2 py-1 text-xs font-bold rounded-full backdrop-blur-sm border ${
+              anime.status.toLowerCase().includes('airing') 
+                ? 'bg-green-600/90 border-green-500 text-white' 
+                : anime.status.toLowerCase().includes('finished') 
+                ? 'bg-blue-600/90 border-blue-500 text-white' 
+                : 'bg-gray-600/90 border-gray-500 text-white'
+            }`}>
+              {anime.status.replace(/_/g, ' ')}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Anime Info */}
-      <div className="flex-1 text-center lg:text-left">
-        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-3 text-white">
-          {anime.title_english || anime.title}
-        </h1>
-
-        <div className="flex flex-wrap justify-center lg:justify-start items-center gap-x-3 gap-y-2 mb-4 text-gray-300 text-sm">
-          <div className="flex items-center gap-1.5">
-            <Star className="w-4 h-4 text-yellow-400 fill-current" />
-            <span className="font-semibold">{anime.score || 'N/A'}</span>
-          </div>
-          <span className="text-gray-500">•</span>
-          <span>{anime.aired_from_year || 'N/A'}</span>
-          <span className="text-gray-500">•</span>
-          <span className="capitalize">{anime.type || 'TV'}</span>
-          <span className="text-gray-500">•</span>
-          <span>{anime.episodes || '?'} Ep</span>
+      <div className="flex-1 text-center lg:text-left space-y-4">
+        {/* Title */}
+        <div className="space-y-2">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-white leading-tight">
+            {anime.title_english || anime.title}
+          </h1>
+          {anime.title_japanese && anime.title_japanese !== anime.title_english && (
+            <p className="text-sm sm:text-base md:text-lg text-gray-400 font-medium">
+              {anime.title_japanese}
+            </p>
+          )}
         </div>
 
-        {/* Description */}
-        <p className={`text-gray-400 text-sm leading-relaxed mb-4 max-w-3xl mx-auto lg:mx-0 ${!showFullDescription ? 'line-clamp-3' : ''}`}>
-          {anime.background || 'No background information available.'}
-        </p>
+        {/* Meta Information */}
+        <div className="flex flex-wrap justify-center lg:justify-start items-center gap-x-3 gap-y-2">
+          <div className="flex items-center gap-1.5 bg-gray-900/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-gray-700/50">
+            <Star className="w-4 h-4 text-yellow-400 fill-current" />
+            <span className="font-semibold text-yellow-400 text-sm">{anime.score || 'N/A'}</span>
+          </div>
+          
+          <div className="flex items-center gap-1.5 bg-gray-900/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-gray-700/50">
+            <Film className="w-3.5 h-3.5 text-gray-300" />
+            <span className="text-gray-300 font-medium text-sm">{anime.aired_from_year || 'N/A'}</span>
+          </div>
+          
+          <div className="flex items-center gap-1.5 bg-gray-900/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-gray-700/50">
+            <Tv className="w-3.5 h-3.5 text-gray-300" />
+            <span className="text-gray-300 font-medium text-sm capitalize">{anime.type || 'TV'}</span>
+          </div>
+          
+          <div className="flex items-center gap-1.5 bg-gray-900/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-gray-700/50">
+            <span className="text-gray-300 font-medium text-sm">{anime.episodes || '?'} Episodes</span>
+          </div>
+        </div>
 
-        {/* Show More / Less Button */}
-        {anime.background && anime.background.length > 200 && (
-          <button
-            onClick={() => setShowFullDescription(!showFullDescription)}
-            className="text-[#E50914] hover:text-red-400 text-sm mb-5 transition-colors"
-          >
-            {showFullDescription ? 'Show Less' : 'Read More'}
-          </button>
+        {/* Genres */}
+        {anime.genre && anime.genre.length > 0 && (
+          <div className="flex flex-wrap justify-center lg:justify-start gap-2">
+            {anime.genre.slice(0, 4).map((genre, index) => (
+              <span key={index} className="bg-[#E50914]/20 text-[#E50914] px-2.5 py-1 rounded-full text-xs font-medium border border-[#E50914]/30 backdrop-blur-sm">
+                {genre}
+              </span>
+            ))}
+          </div>
         )}
 
+        {/* Description */}
+        <div className="max-w-3xl mx-auto lg:mx-0">
+          <p className={`text-gray-300 text-sm sm:text-base leading-relaxed ${!showFullDescription ? 'line-clamp-3' : ''}`}>
+            {anime.background || 'No background information available.'}
+          </p>
+          
+          {/* Show More / Less Button */}
+          {anime.background && anime.background.length > 200 && (
+            <button
+              onClick={() => setShowFullDescription(!showFullDescription)}
+              className="text-[#E50914] hover:text-red-400 text-xs font-medium mt-2 transition-colors flex items-center gap-1"
+            >
+              {showFullDescription ? 'Show Less' : 'Read More'}
+              <span className="text-xs">{showFullDescription ? '↑' : '↓'}</span>
+            </button>
+          )}
+        </div>
+
         {/* Action Buttons */}
-        <div className="flex flex-wrap justify-center lg:justify-start items-center gap-3">
+        <div className="flex flex-wrap justify-center lg:justify-start items-center gap-3 pt-2">
           <button
             onClick={handleWatchNow}
-            className="bg-[#E50914] hover:bg-red-700 text-white px-6 py-3 rounded-xl font-semibold flex items-center gap-2 transition-colors text-base"
+            className="bg-[#E50914] hover:bg-red-700 text-white px-6 py-3 rounded-lg font-semibold flex items-center gap-2 transition-all duration-200 text-sm shadow-lg hover:shadow-red-500/25 transform hover:scale-105"
           >
-            <Play className="w-5 h-5" />Watch Now
+            <Play className="w-5 h-5" />
+            Watch Now
           </button>
+          
           <button
             onClick={() => toggleWatchlist(anime._id)}
-            className={`p-3 rounded-xl transition-colors border ${
-              isInWatchlist ? 'bg-blue-600/80 border-blue-500' : 'bg-gray-800/80 border-gray-600'
+            className={`p-3 rounded-lg transition-all duration-200 border backdrop-blur-sm ${
+              isInWatchlist 
+                ? 'bg-blue-600/80 border-blue-500 text-white shadow-lg hover:shadow-blue-500/25' 
+                : 'bg-gray-800/80 border-gray-600 text-gray-300 hover:bg-gray-700/80 hover:border-gray-500'
             }`}
             title={isInWatchlist ? 'In Watchlist' : 'Add to Watchlist'}
           >
-            <Bookmark className="w-5 h-5" />
+            <Bookmark className={`w-5 h-5 ${isInWatchlist ? 'fill-current' : ''}`} />
           </button>
+          
           <button
             onClick={() => toggleFavorites(anime._id)}
-            className={`p-3 rounded-xl transition-colors border ${
-              isInFavorites ? 'bg-red-600/80 border-red-500' : 'bg-gray-800/80 border-gray-600'
+            className={`p-3 rounded-lg transition-all duration-200 border backdrop-blur-sm ${
+              isInFavorites 
+                ? 'bg-red-600/80 border-red-500 text-white shadow-lg hover:shadow-red-500/25' 
+                : 'bg-gray-800/80 border-gray-600 text-gray-300 hover:bg-gray-700/80 hover:border-gray-500'
             }`}
             title={isInFavorites ? 'In Favorites' : 'Add to Favorites'}
           >
-            <Heart className="w-5 h-5" />
+            <Heart className={`w-5 h-5 ${isInFavorites ? 'fill-current' : ''}`} />
+          </button>
+          
+          <button
+            onClick={() => navigator.share ? navigator.share({ title: anime.title, url: window.location.href }) : navigator.clipboard.writeText(window.location.href)}
+            className="p-3 rounded-lg transition-all duration-200 border border-gray-600 bg-gray-800/80 text-gray-300 hover:bg-gray-700/80 hover:border-gray-500 backdrop-blur-sm"
+            title="Share"
+          >
+            <Share2 className="w-5 h-5" />
           </button>
         </div>
       </div>
@@ -525,54 +697,202 @@ const AnimeDetailsPage = () => {
 
             
 
+
             {/* Main Content */}
-            <main className="container mx-auto px-4 py-8 sm:py-12">
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    <div className="lg:col-span-2 space-y-8">
-                        <InfoCard title="Synopsis" icon={<Film className="w-6 h-6 text-[#E50914]" />}>
-                            <p className="text-gray-300 leading-relaxed text-sm sm:text-base">{anime.background || 'No synopsis available.'}</p>
-                        </InfoCard>
-                        <InfoCard title="Details" icon={<Tv className="w-6 h-6 text-[#E50914]" />}>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
-                                <DetailItem label="Japanese Title" value={anime.title_japanese} />
-                                <DetailItem label="Aired" value={anime.aired_string} />
-                                <DetailItem label="Type" value={anime.type} />
-                                <DetailItem label="Premiered" value={anime.premiered} />
-                                <DetailItem label="Episodes" value={anime.episodes} />
-                                <DetailItem label="Source" value={anime.source} />
-                                <DetailItem label="Duration" value={anime.duration} />
-                                <DetailItem label="Studios" value={anime.studio} />
-                                <DetailItem label="Status" value={anime.status} />
-                                <DetailItem label="Rating" value={anime.rating} />
+            <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-2 space-y-6">
+                        <InfoCard title="Synopsis" icon={<Film className="w-5 h-5 text-[#E50914]" />}>
+                            <div className="bg-gray-900/30 rounded-lg p-4 border border-gray-700/30">
+                                <p className="text-gray-300 leading-relaxed text-sm sm:text-base">{anime.background || 'No synopsis available.'}</p>
                             </div>
                         </InfoCard>
+                        
+                        <InfoCard title="Details" icon={<Tv className="w-5 h-5 text-[#E50914]" />}>
+                            <div className="space-y-1">
+                                <DetailItem 
+                                    label="Japanese Title" 
+                                    value={anime.title_japanese} 
+                                    icon={<Tag className="w-3.5 h-3.5" />}
+                                />
+                                <DetailItem 
+                                    label="Aired" 
+                                    value={anime.aired_string} 
+                                    icon={<Calendar className="w-3.5 h-3.5" />}
+                                />
+                                <DetailItem 
+                                    label="Type" 
+                                    value={anime.type} 
+                                    icon={<Tv className="w-3.5 h-3.5" />}
+                                />
+                                <DetailItem 
+                                    label="Premiered" 
+                                    value={anime.premiered} 
+                                    icon={<Calendar className="w-3.5 h-3.5" />}
+                                />
+                                <DetailItem 
+                                    label="Episodes" 
+                                    value={anime.episodes} 
+                                    icon={<Film className="w-3.5 h-3.5" />}
+                                />
+                                <DetailItem 
+                                    label="Source" 
+                                    value={anime.source} 
+                                    icon={<Book className="w-3.5 h-3.5" />}
+                                />
+                                <DetailItem 
+                                    label="Duration" 
+                                    value={anime.duration} 
+                                    icon={<Clock className="w-3.5 h-3.5" />}
+                                />
+                                <DetailItem 
+                                    label="Studios" 
+                                    value={anime.studio} 
+                                    icon={<Building className="w-3.5 h-3.5" />}
+                                />
+                                <DetailItem 
+                                    label="Status" 
+                                    value={anime.status} 
+                                    icon={<Activity className="w-3.5 h-3.5" />}
+                                />
+                                <DetailItem 
+                                    label="Rating" 
+                                    value={anime.rating} 
+                                    icon={<Star className="w-3.5 h-3.5" />}
+                                />
+                            </div>
+                        </InfoCard>
+                        
                         {anime.genre.length > 0 && (
-                            <InfoCard title="Genres" icon={<Tag className="w-6 h-6 text-[#E50914]" />}>
+                            <InfoCard title="Genres" icon={<Tag className="w-5 h-5 text-[#E50914]" />}>
                                 <div className="flex flex-wrap gap-2">
-                                    {anime.genre.map(g => g && <span key={g} className="bg-gray-800/50 px-3 py-1.5 rounded-full text-sm border border-gray-600">{g}</span>)}
+                                    {anime.genre.map((g, index) => g && (
+                                        <span key={index} className="bg-gradient-to-r from-[#E50914]/20 to-[#E50914]/10 text-[#E50914] px-3 py-1.5 rounded-full text-xs font-medium border border-[#E50914]/30 hover:border-[#E50914]/50 transition-colors cursor-pointer">
+                                            {g}
+                                        </span>
+                                    ))}
                                 </div>
+                            </InfoCard>
+                        )}
+                        
+                        {/* Character Section */}
+                        {anime.characters && anime.characters.length > 0 && (
+                            <InfoCard title="Characters" icon={<Star className="w-5 h-5 text-[#E50914]" />}>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {anime.characters.slice(0, 6).map((character, index) => (
+                                        <div key={index} className="group bg-gray-900/30 rounded-lg p-3 border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-700 flex-shrink-0">
+                                                    <Image
+                                                        src={character.image_url || 'https://placehold.co/48x48?text=Character'}
+                                                        alt={character.name}
+                                                        width={48}
+                                                        height={48}
+                                                        className="w-full h-full object-cover"
+                                                        onError={(e) => e.currentTarget.src = 'https://placehold.co/48x48?text=Character'}
+                                                    />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <h4 className="font-semibold text-white text-sm group-hover:text-[#E50914] transition-colors line-clamp-1">
+                                                        {character.name}
+                                                    </h4>
+                                                    <p className="text-gray-400 text-xs line-clamp-1">
+                                                        {character.role || 'Character'}
+                                                    </p>
+                                                    {character.description && (
+                                                        <p className="text-gray-500 text-xs line-clamp-1 mt-1">
+                                                            {character.description}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                {anime.characters.length > 6 && (
+                                    <div className="text-center mt-3">
+                                        <button className="text-[#E50914] hover:text-red-400 text-xs font-medium transition-colors">
+                                            View All Characters ({anime.characters.length})
+                                        </button>
+                                    </div>
+                                )}
                             </InfoCard>
                         )}
                     </div>
 
-                    <div className="space-y-6">
+                    <div className="space-y-4">
                         <InfoCard title="Statistics" icon={<Trophy className="w-5 h-5 text-[#E50914]" />}>
-                            <div className="grid grid-cols-2 gap-4 text-sm">
-                                <div className="bg-gray-900/50 p-3 rounded-lg text-center border border-gray-700/30">
-                                    <div className="flex items-center justify-center gap-1 font-bold text-lg text-yellow-400 mb-1"><Star className="w-4 h-4 fill-current"/>{anime.score || 'N/A'}</div>
-                                    <div className="text-gray-400 text-xs">Score</div>
+                            <div className="space-y-3">
+                                <div className="bg-gradient-to-r from-yellow-500/20 to-yellow-600/10 p-3 rounded-lg border border-yellow-500/30">
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-2">
+                                            <Star className="w-4 h-4 text-yellow-400 fill-current" />
+                                            <span className="text-gray-300 font-medium text-sm">Score</span>
+                                        </div>
+                                        <span className="text-xl font-bold text-yellow-400">{anime.score || 'N/A'}</span>
+                                    </div>
                                 </div>
-                                <div className="bg-gray-900/50 p-3 rounded-lg text-center border border-gray-700/30">
-                                    <div className="font-bold text-lg text-white mb-1">#{anime.rank || 'N/A'}</div>
-                                    <div className="text-gray-400 text-xs">Rank</div>
+                                
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div className="bg-gray-900/50 p-2.5 rounded-lg text-center border border-gray-700/30 hover:border-gray-600/50 transition-colors">
+                                        <div className="text-base font-bold text-white mb-1">#{anime.rank || 'N/A'}</div>
+                                        <div className="text-gray-400 text-xs">Rank</div>
+                                    </div>
+                                    <div className="bg-gray-900/50 p-2.5 rounded-lg text-center border border-gray-700/30 hover:border-gray-600/50 transition-colors">
+                                        <div className="text-base font-bold text-white mb-1">#{anime.popularity || 'N/A'}</div>
+                                        <div className="text-gray-400 text-xs">Popularity</div>
+                                    </div>
                                 </div>
-                                <div className="bg-gray-900/50 p-3 rounded-lg text-center border border-gray-700/30">
-                                    <div className="font-bold text-lg text-white mb-1">#{anime.popularity || 'N/A'}</div>
-                                    <div className="text-gray-400 text-xs">Popularity</div>
+                                
+                                <div className="bg-gradient-to-r from-blue-500/20 to-blue-600/10 p-3 rounded-lg border border-blue-500/30">
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-2">
+                                            <Heart className="w-4 h-4 text-blue-400" />
+                                            <span className="text-gray-300 font-medium text-sm">Members</span>
+                                        </div>
+                                        <span className="text-lg font-bold text-blue-400">
+                                            {anime.members ? `${(anime.members / 1000).toFixed(1)}K` : 'N/A'}
+                                        </span>
+                                    </div>
                                 </div>
-                                <div className="bg-gray-900/50 p-3 rounded-lg text-center border border-gray-700/30">
-                                    <div className="font-bold text-lg text-white mb-1">{anime.members ? `${(anime.members / 1000).toFixed(1)}K` : 'N/A'}</div>
-                                    <div className="text-gray-400 text-xs">Members</div>
+                            </div>
+                        </InfoCard>
+                        
+                        {/* Quick Actions */}
+                        <InfoCard title="Quick Actions" icon={<Plus className="w-5 h-5 text-[#E50914]" />}>
+                            <div className="space-y-2">
+                                <button 
+                                    onClick={handleWatchNow}
+                                    className="w-full bg-[#E50914] hover:bg-red-700 text-white py-2.5 px-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors text-sm"
+                                >
+                                    <Play className="w-4 h-4" />
+                                    Watch Now
+                                </button>
+                                
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        onClick={() => toggleWatchlist(anime._id)}
+                                        className={`py-2 px-2 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-colors text-xs ${
+                                            isInWatchlist 
+                                                ? 'bg-blue-600/80 text-white border border-blue-500' 
+                                                : 'bg-gray-800/80 text-gray-300 border border-gray-600 hover:bg-gray-700/80'
+                                        }`}
+                                    >
+                                        <Bookmark className={`w-3.5 h-3.5 ${isInWatchlist ? 'fill-current' : ''}`} />
+                                        {isInWatchlist ? 'Watching' : 'Watchlist'}
+                                    </button>
+                                    
+                                    <button
+                                        onClick={() => toggleFavorites(anime._id)}
+                                        className={`py-2 px-2 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-colors text-xs ${
+                                            isInFavorites 
+                                                ? 'bg-red-600/80 text-white border border-red-500' 
+                                                : 'bg-gray-800/80 text-gray-300 border border-gray-600 hover:bg-gray-700/80'
+                                        }`}
+                                    >
+                                        <Heart className={`w-3.5 h-3.5 ${isInFavorites ? 'fill-current' : ''}`} />
+                                        {isInFavorites ? 'Liked' : 'Like'}
+                                    </button>
                                 </div>
                             </div>
                         </InfoCard>
@@ -580,39 +900,78 @@ const AnimeDetailsPage = () => {
                 </div>
             </main>
 
+
             {/* Recommendations Section */}
             {(recommendations.length > 0 || recommendationsLoading) && (
-                <section className="container mx-auto px-4 py-8">
+                <section className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
                     <div className="mb-6">
-                        <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2 flex items-center gap-3">
-                            <Trophy className="w-6 h-6 text-[#E50914]" />
-                            More Like This
-                        </h2>
-                        <p className="text-gray-400 text-sm sm:text-base">Discover similar anime you might enjoy</p>
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+                            <div>
+                                <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2 flex items-center gap-2">
+                                    <Trophy className="w-6 h-6 text-[#E50914]" />
+                                    More Like This
+                                </h2>
+                                <p className="text-gray-400 text-sm sm:text-base">Discover similar anime you might enjoy</p>
+                            </div>
+                            
+                            {recommendations.length > 0 && !recommendationsLoading && (
+                                <div className="flex items-center gap-2 text-xs text-gray-400">
+                                    <span>Based on genres:</span>
+                                    <div className="flex gap-1">
+                                        {anime.genre.slice(0, 2).map((genre, index) => (
+                                            <span key={index} className="bg-[#E50914]/20 text-[#E50914] px-2 py-1 rounded-full text-xs">
+                                                {genre}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     </div>
                     
                     {recommendationsLoading ? (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6">
                             {[...Array(10)].map((_, i) => <SkeletonCard key={i} />)}
                         </div>
                     ) : (
                         <>
                            {recommendations.length > 0 ? (
-                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
-                                    {recommendations.map((recommendedAnime) => (
-                                        <AnimeCard
-                                            key={recommendedAnime._id}
-                                            anime={recommendedAnime}
-                                            onAnimeClick={handleAnimeClick}
-                                            isWatchlisted={watchlist.some(a => String(a._id) === String(recommendedAnime._id))}
-                                            isFavorited={favorites.some(a => String(a._id) === String(recommendedAnime._id))}
-                                            onToggleWatchlist={toggleWatchlist}
-                                            onToggleFavorite={toggleFavorites}
-                                        />
-                                    ))}
+                                <div className="space-y-6">
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6">
+                                        {recommendations.map((recommendedAnime) => (
+                                            <AnimeCard
+                                                key={recommendedAnime._id}
+                                                anime={recommendedAnime}
+                                                onAnimeClick={handleAnimeClick}
+                                                isWatchlisted={watchlist.some(a => String(a._id) === String(recommendedAnime._id))}
+                                                isFavorited={favorites.some(a => String(a._id) === String(recommendedAnime._id))}
+                                                onToggleWatchlist={toggleWatchlist}
+                                                onToggleFavorite={toggleFavorites}
+                                            />
+                                        ))}
+                                    </div>
+                                    
+                                    {/* View More Recommendations */}
+                                    <div className="text-center">
+                                        <button className="bg-gradient-to-r from-[#E50914] to-red-600 hover:from-red-600 hover:to-red-700 text-white px-6 py-2.5 rounded-lg font-semibold transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-red-500/25 text-sm">
+                                            Discover More Anime
+                                        </button>
+                                    </div>
                                 </div>
                            ) : (
-                                <p className="text-gray-500 text-center py-8">No similar anime found.</p>
+                                <div className="text-center py-8">
+                                    <div className="bg-gray-900/50 rounded-xl p-6 border border-gray-700/50 max-w-sm mx-auto">
+                                        <Trophy className="w-10 h-10 text-gray-500 mx-auto mb-3" />
+                                        <h3 className="text-lg font-semibold text-white mb-2">No Recommendations Found</h3>
+                                        <p className="text-gray-400 mb-4 text-sm">We couldn&apos;t find similar anime based on this title&apos;s genres.</p>
+                                        <button
+                                            onClick={() => router.push('/Search')}
+                                            className="bg-[#E50914] hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition-colors text-sm"
+                                        >
+                                            Browse All Anime
+                                        </button>
+                                    </div>
+                                </div>
                            )}
                         </>
                     )}

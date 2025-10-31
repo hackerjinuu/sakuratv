@@ -9,7 +9,7 @@ import { useSearchParams, useRouter } from 'next/navigation'; // Import useSearc
 import { ErrorComponent, EmptyStateComponent } from '@/components/StatusComponents';
 
 // --- API Service for backend communication ---
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com//api';
 
 const apiService = {
   request: async (endpoint, options = {}) => {
@@ -363,7 +363,7 @@ const AnimeCard = ({ anime, onAnimeClick, isFavorited, isWatchlisted, onToggleFa
         <div className="absolute inset-0 cursor-pointer" onClick={() => onAnimeClick(anime)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onAnimeClick(anime); }} aria-label={`View details for ${title_english || title}`} />
       </div>
       <div className={`absolute w-72 z-50 transition-all duration-200 ease-out hidden lg:block ${isHovered ? 'scale-105 opacity-100' : 'scale-100 opacity-0 pointer-events-none'}`} style={popupStyle} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
-        {isHovered && <LazyAnimeHoverPopup anime={anime} onAnimeClick={onAnimeClick} isFavorited={isFavorited} isWatchlisted={isWatchlisted} onToggleFavorite={onToggleFavorite} onToggleWatchlist={onToggleWatchlist} />}
+        {isHovered && <LazyAnimeHoverPopup anime={anime} onAnimeClick={onAnimeClick} isFavorited={isFavorited} isWatchlisted={isWatchlisted} onToggleFavorite={toggleFavorites} onToggleWatchlist={toggleWatchlist} />}
       </div>
     </div>
   );
@@ -578,18 +578,71 @@ function SearchPageContent() {
         @keyframes slide-up-fade { from { opacity: 0; transform: translateY(40px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } } @media (max-width: 640px) { @keyframes slide-up-fade { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: translateY(0); } } } .animate-slide-up-fade { animation: slide-up-fade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
       `}</style>
       
-      {toast && <Toast key={toast.id} message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />}
+      {toast && <Toast key={toast.id} message={toast.message} type={toast.type} onDismiss={() => {}} />}
       <Header />
+
+      {/* Mobile-only Search Bar */}
+      <div className="py-6 lg:hidden">
+        <div className="container mx-auto px-4 sm:px-6">
+          <div className="max-w-2xl mx-auto">
+            <div className="relative">
+              <input
+                type="text"
+                placeholder="Search for anime..."
+                value={filters.searchTerm}
+                onChange={(e) => dispatchFilters({ type: 'SET_SEARCH_TERM', payload: e.target.value })}
+                className="w-full bg-gray-800/50 border border-gray-600 rounded-lg py-3 px-4 pr-12 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E50914] focus:border-transparent transition-all"
+              />
+              <button 
+                onClick={() => fetchAnime(1, filters.searchTerm)} 
+                disabled={loading}
+                className="absolute right-2 top-1/2 transform -translate-y-1/2 p-2 hover:bg-gray-700/50 rounded-lg disabled:opacity-50 transition-colors"
+              >
+                {loading ? <LoadingSpinner size="sm" /> : <Search className="w-4 h-4 text-gray-400" />}
+              </button>
+            </div>
+            {filters.searchTerm && (
+              <p className="text-sm text-gray-400 mt-2 text-center">
+                Searching for: <span className="text-[#E50914] font-medium">&quot;{filters.searchTerm}&quot;</span>
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col lg:flex-row gap-8">
           <FilterSidebar filters={filters} dispatchFilters={dispatchFilters} genres={genres} animeGenres={animeGenres} onSearch={() => fetchAnime(1, filters.searchTerm)} isLoading={loading} isMobileOpen={isMobileFilterOpen} setMobileOpen={setIsMobileFilterOpen} />
           <main className="flex-1 min-w-0" aria-live="polite">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-              <div><h1 className="text-2xl font-bold text-white mb-2">Browse Anime{activeFiltersCount > 0 && <span className="ml-3 px-2 py-1 bg-[#E50914]/20 text-[#E50914] text-sm rounded-full">{activeFiltersCount} filter{activeFiltersCount > 1 ? 's' : ''} active</span>}</h1>{pagination.totalResults > 0 && <p className="text-gray-400">{pagination.totalResults.toLocaleString()} Anime found</p>}</div>
-              <div className="flex items-center gap-2 self-stretch w-full sm:w-auto"><button onClick={() => setIsMobileFilterOpen(true)} className="lg:hidden flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2 bg-gray-800/50 border border-gray-600 rounded-lg text-sm font-medium text-gray-300 hover:bg-gray-700/50 relative" aria-label="Open filters"><svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18M7 12h10M11 20h2" /></svg><span>Filters</span>{activeFiltersCount > 0 && <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#E50914] text-xs font-bold text-white">{activeFiltersCount}</span>}</button><div className="hidden sm:flex items-center gap-2"><span className="text-sm text-gray-400 hidden sm:block">Sort by:</span><div className="flex flex-wrap gap-2"><SortOption value="trending" label="Trending" currentSort={sortBy} onSortChange={setSortBy} /><SortOption value="popularity" label="Popular" currentSort={sortBy} onSortChange={setSortBy} /><SortOption value="score" label="Top Rated" currentSort={sortBy} onSortChange={setSortBy} /><SortOption value="latest" label="Latest" currentSort={sortBy} onSortChange={setSortBy} /></div></div><ViewToggle view={view} setView={setView} /></div>
+              <div>
+                <h1 className="text-2xl font-bold text-white mb-2">
+                  Browse Anime
+                  {activeFiltersCount > 0 && <span className="ml-3 px-2 py-1 bg-[#E50914]/20 text-[#E50914] text-sm rounded-full">{activeFiltersCount} filter{activeFiltersCount > 1 ? 's' : ''} active</span>}
+                </h1>
+                {pagination.totalResults > 0 && <p className="text-gray-400">{pagination.totalResults.toLocaleString()} Anime found</p>}
+              </div>
+              <div className="flex items-center gap-2 self-stretch w-full sm:w-auto">
+                <button onClick={() => setIsMobileFilterOpen(true)} className="lg:hidden flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2 bg-gray-800/50 border border-gray-600 rounded-lg text-sm font-medium text-gray-300 hover:bg-gray-700/50 relative" aria-label="Open filters">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18M7 12h10M11 20h2" /></svg>
+                  <span>Filters</span>
+                  {activeFiltersCount > 0 && <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#E50914] text-xs font-bold text-white">{activeFiltersCount}</span>}
+                </button>
+                <div className="hidden sm:flex items-center gap-2">
+                  <span className="text-sm text-gray-400 hidden sm:block">Sort by:</span>
+                  <div className="flex flex-wrap gap-2">
+                    <SortOption value="trending" label="Trending" currentSort={sortBy} onSortChange={setSortBy} />
+                    <SortOption value="popularity" label="Popular" currentSort={sortBy} onSortChange={setSortBy} />
+                    <SortOption value="score" label="Top Rated" currentSort={sortBy} onSortChange={setSortBy} />
+                    <SortOption value="latest" label="Latest" currentSort={sortBy} onSortChange={setSortBy} />
+                  </div>
+                </div>
+                <ViewToggle view={view} setView={setView} />
+              </div>
             </div>
-            <div className="block lg:hidden"><MobileGenreFilters filters={filters} dispatchFilters={dispatchFilters} genres={genres} animeGenres={animeGenres} /></div>
+            <div className="block lg:hidden">
+              <MobileGenreFilters filters={filters} dispatchFilters={dispatchFilters} genres={genres} animeGenres={animeGenres} />
+            </div>
             {error && <div className="py-8"><ErrorComponent message={error} onRetry={() => fetchAnime(pagination.currentPage, filters.searchTerm)} /></div>}
             {loading && <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-6">{[...Array(20)].map((_, i) => <SkeletonCard key={i} />)}</div>}
             {!loading && !error && (
@@ -621,7 +674,26 @@ const FilterSidebar = ({ filters, dispatchFilters, genres, animeGenres, onSearch
   useClickOutside(sidebarRef, () => { if (isMobileOpen) setMobileOpen(false); });
   const FilterContent = () => (
     <>
-      <FilterSection title="Search"><div className="relative"><input type="text" placeholder="Search anime..." value={filters.searchTerm} onChange={(e) => dispatchFilters({ type: 'SET_SEARCH_TERM', payload: e.target.value })} className="w-full bg-gray-800/50 border border-gray-600 rounded-lg py-3 px-4 pr-10 focus:outline-none focus:ring-2 focus:ring-[#E50914] text-white" /><button onClick={onSearch} disabled={isLoading} className="absolute right-2 top-1/2 transform -translate-y-1/2 p-2 hover:bg-gray-700 rounded-lg disabled:opacity-50">{isLoading ? <LoadingSpinner size="sm" /> : <Search className="w-4 h-4 text-gray-400" />}</button></div></FilterSection>
+      <div className="hidden lg:block">
+        <FilterSection title="Search">
+            <div className="relative">
+                <input 
+                    type="text" 
+                    placeholder="Search anime..." 
+                    value={filters.searchTerm} 
+                    onChange={(e) => dispatchFilters({ type: 'SET_SEARCH_TERM', payload: e.target.value })} 
+                    className="w-full bg-gray-800/50 border border-gray-600 rounded-lg py-3 px-4 pr-10 focus:outline-none focus:ring-2 focus:ring-[#E50914] text-white" 
+                />
+                <button 
+                    onClick={onSearch} 
+                    disabled={isLoading} 
+                    className="absolute right-2 top-1/2 transform -translate-y-1/2 p-2 hover:bg-gray-700 rounded-lg disabled:opacity-50"
+                >
+                    {isLoading ? <LoadingSpinner size="sm" /> : <Search className="w-4 h-4 text-gray-400" />}
+                </button>
+            </div>
+        </FilterSection>
+      </div>
       <FilterSection title="Type"><div className="flex flex-wrap gap-2">{['All', 'TV', 'Movie', 'OVA', 'ONA', 'Special'].map(type => <button key={type} onClick={() => dispatchFilters({ type: 'SET_TYPE', payload: type })} className={`px-3 py-2 text-sm rounded-lg transition-colors ${filters.type === type ? 'bg-[#E50914] text-white' : 'bg-gray-800/50 hover:bg-gray-700/50 text-gray-300 border border-gray-600'}`}>{type}</button>)}</div></FilterSection>
       <FilterSection title="Status"><div className="flex flex-wrap gap-2">{['All', 'Finished Airing', 'Currently Airing', 'Not yet aired'].map(status => <button key={status} onClick={() => dispatchFilters({ type: 'SET_STATUS', payload: status })} className={`px-3 py-2 text-sm rounded-lg transition-colors ${filters.status === status ? 'bg-[#E50914] text-white' : 'bg-gray-800/50 hover:bg-gray-700/50 text-gray-300 border border-gray-600'}`}>{status}</button>)}</div></FilterSection>
       <div className="hidden lg:block"><FilterSection title="Anime Genre"><div className="flex flex-wrap gap-2">{['All', ...animeGenres].map(genre => <button key={genre} onClick={() => dispatchFilters({ type: 'SET_ANIME_GENRE', payload: genre })} className={`px-3 py-2 text-sm rounded-lg transition-colors ${filters.anime_genre === genre ? 'bg-[#E50914] text-white' : 'bg-gray-800/50 hover:bg-gray-700/50 text-gray-300 border border-gray-600'}`}>{genre}</button>)}</div></FilterSection></div>
