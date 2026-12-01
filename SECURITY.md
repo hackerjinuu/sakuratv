@@ -1,21 +1,32 @@
 # Security Policy
 
-## Supported Versions
+This policy covers the SakuraTV website ([hackerjinuu/sakuratv](https://github.com/hackerjinuu/sakuratv))
+and its API ([hackerjinuu/sakuratv-backend](https://github.com/hackerjinuu/sakuratv-backend)).
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+## Supported versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Only the latest code on the `main` branch gets security fixes.
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-Use this section to tell people how to report a vulnerability.
+**Please don't open a public issue for security problems.**
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Report it privately on GitHub instead: open the repository's **Security** tab
+and choose **Report a vulnerability**.
+
+Please include:
+
+- what the problem is and where (page, API endpoint or file)
+- steps to reproduce it
+- what an attacker could do with it
+
+You'll get a reply as soon as possible. Once it's fixed, we're happy to credit
+you if you'd like.
+
+## Scope
+
+In scope: login and sessions, account data, comments and reviews, the admin
+panel, file uploads and the API.
+
+Out of scope: denial-of-service and spam testing, social engineering, and
+problems in third-party services (AniList, Kitsu, MongoDB Atlas, Gmail).
