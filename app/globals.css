@@ -135,3 +135,18 @@
   mask-size: cover;
 }
 
+
+/* Poster placeholder: a soft shimmer behind anime posters that shows until the
+   image loads and paints over it (and stays if an image fails to load). */
+.poster-skeleton {
+  background: linear-gradient(100deg, rgb(55 65 81 / 0.35) 30%, rgb(75 85 99 / 0.55) 50%, rgb(55 65 81 / 0.35) 70%);
+  background-size: 200% 100%;
+  animation: poster-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes poster-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .poster-skeleton { animation: none; }
+}

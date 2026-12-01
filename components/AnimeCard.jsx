@@ -149,7 +149,7 @@ const AnimeCard = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWa
         onMouseLeave={handleMouseLeave}
     >
       <div ref={cardRef} className="group bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300 hover:shadow-xl hover:shadow-black/20 transform hover:-translate-y-1 h-full flex flex-col">
-        <div className="aspect-[2/3] relative overflow-hidden">
+        <div className="aspect-[2/3] relative overflow-hidden poster-skeleton">
           <img
             src={imageError ? 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image' : image_url}
             alt={title_english || title || 'Anime cover image'}

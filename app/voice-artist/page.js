@@ -1,126 +1,13 @@
 'use client';
-
-import React, { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowLeft, Star, Users, Sparkles } from 'lucide-react';
 import Header from '@/components/Header';
-
-// API Service
-class ApiService {
-  static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
-
-  static async request(endpoint, options = {}) {
-    const url = `${this.baseUrl}${endpoint}`;
-    const config = {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
-      ...options,
-    };
-
-    try {
-      const response = await fetch(url, config);
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      return await response.json();
-    } catch (error) {
-      console.error(`API request failed:`, error);
-      throw error;
-    }
-  }
-
-  static async getVoiceArtist(artistName) {
-    return this.request(`/voice-artists/${encodeURIComponent(artistName)}`);
-  }
-}
-
-// Skeleton Loader
-const SkeletonLoader = ({ className }) => (
-  <div className={`bg-gray-800/50 animate-pulse rounded-lg ${className}`}></div>
-);
-
-const PageSkeletonLoader = () => (
-  <div className="container mx-auto px-4 py-8">
-    <SkeletonLoader className="h-8 w-48 mb-6" />
-    <div className="bg-gradient-to-br from-[#18181B] to-[#0f0f0f] border border-gray-800/50 rounded-xl p-6 mb-8">
-      <div className="flex flex-col md:flex-row gap-6">
-        <SkeletonLoader className="w-32 h-32 rounded-full flex-shrink-0" />
-        <div className="flex-1 space-y-4">
-          <SkeletonLoader className="h-8 w-64" />
-          <SkeletonLoader className="h-6 w-48" />
-          <SkeletonLoader className="h-4 w-32" />
-        </div>
-      </div>
-    </div>
-    <SkeletonLoader className="h-8 w-64 mb-4" />
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-      {[...Array(12)].map((_, i) => (
-        <SkeletonLoader key={i} className="aspect-[2/3]" />
-      ))}
-    </div>
-  </div>
-);
-
-// Character Card Component
-const CharacterCard = ({ character, onClick }) => {
-  const getRoleColor = (role) => {
-    switch (role?.toLowerCase()) {
-      case 'main': return 'bg-gradient-to-r from-blue-500/20 to-blue-600/20 border-blue-500/30 text-blue-300';
-      case 'supporting': return 'bg-gradient-to-r from-green-500/20 to-green-600/20 border-green-500/30 text-green-300';
-      case 'antagonist': return 'bg-gradient-to-r from-red-500/20 to-red-600/20 border-red-500/30 text-red-300';
-      case 'protagonist': return 'bg-gradient-to-r from-purple-500/20 to-purple-600/20 border-purple-500/30 text-purple-300';
-      default: return 'bg-gradient-to-r from-gray-500/20 to-gray-600/20 border-gray-500/30 text-gray-300';
-    }
-  };
-
-  return (
-    <div
-      onClick={onClick}
-      className="group bg-gradient-to-br from-gray-800/40 to-gray-900/40 backdrop-blur-sm border border-gray-700/30 rounded-2xl overflow-hidden hover:border-[#E50914]/60 transition-all duration-300 hover:shadow-2xl hover:shadow-red-500/20 hover:-translate-y-2 transform cursor-pointer"
-    >
-      <div className="aspect-[2/3] relative overflow-hidden">
-        <Image
-          src={character.character_image}
-          alt={character.character_name}
-          fill
-          className="object-cover transition-transform duration-500 group-hover:scale-110"
-          onError={(e) => {
-            e.currentTarget.src = 'https://placehold.co/200x300/1a1a1a/666666?text=Character';
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-        
-        {/* Anime Title Overlay */}
-        <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/90 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <p className="text-xs text-gray-300 line-clamp-2">{character.anime_title}</p>
-        </div>
-      </div>
-      
-      <div className="p-4 space-y-2">
-        <h3 className="font-bold text-white text-sm leading-tight line-clamp-2 group-hover:text-[#E50914] transition-colors duration-300">
-          {character.character_name}
-        </h3>
-        
-        {character.character_role && (
-          <span className={`inline-block text-xs px-3 py-1.5 rounded-full border font-semibold ${getRoleColor(character.character_role)} transition-all duration-300 group-hover:scale-105 uppercase tracking-wider`}>
-            {character.character_role}
-          </span>
-        )}
-        
-        {character.anime_score && (
-          <div className="flex items-center gap-1 text-yellow-400 text-xs">
-            <Star className="w-3 h-3 fill-current" />
-            <span>{character.anime_score}</span>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
+import { ApiService } from '@/components/voice-artist/shared';
+import { PageSkeletonLoader } from '@/components/voice-artist/PageSkeletonLoader';
+import { CharacterCard } from '@/components/voice-artist/CharacterCard';
 
 // Main Content Component
 const VoiceArtistContent = () => {

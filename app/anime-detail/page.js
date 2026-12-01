@@ -1,348 +1,20 @@
 'use client';
-import React, { useState, useEffect, Suspense, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, Suspense, useCallback, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
-import dynamic from 'next/dynamic';
-import {
-Play, Star, Bookmark, Heart, Trophy, Film, Tv, Tag, X, RefreshCw, Plus, Share2, Calendar, Book, Clock, Building, Activity
-} from 'lucide-react';
+import { Play, Star, Bookmark, Heart, Trophy, Film, Tv, Tag, Plus, Calendar, Book, Clock, Building, Activity } from 'lucide-react';
+import ShareButton from '@/components/ShareButton';
+import { animeUrl } from '@/lib/share';
 import { useProfileStore } from '@/lib/profileStore';
 import Header from '@/components/Header';
 import { ErrorComponent, NotFoundComponent } from '@/components/StatusComponents';
-
-// --- API Service ---
-class AnimeDetailsApiService {
-static baseUrl = (() => {
-    const configured = process.env.NEXT_PUBLIC_API_URL;
-    const fallback = 'https://sakuratv-backend.onrender.com/api';
-    try {
-        const url = new URL(configured || fallback);
-        if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Invalid protocol');
-        return url.toString().replace(/\/$/, '');
-    } catch {
-        return fallback;
-    }
-})();
-
-static async request(endpoint, { timeoutMs = 10000 } = {}) {
-    const url = `${this.baseUrl}${endpoint}`;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(new Error('Request timed out')), timeoutMs);
-    try {
-    const response = await fetch(url, { signal: controller.signal, headers: { 'Accept': 'application/json' } });
-    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-    return await response.json();
-    } catch (error) {
-    console.error('API request failed:', error);
-    throw new Error(`Failed to fetch data from ${url}.`);
-    } finally {
-    clearTimeout(timeoutId);
-    }
-}
-
-static getAnimeDetails(id) {
-    if (!id) throw new Error('Anime ID is required.');
-    const safeId = encodeURIComponent(String(id));
-    return this.request(`/anime/${safeId}`);
-}
-
-static async searchAnime(query, filters = {}) {
-    const params = new URLSearchParams({
-        q: query || '',
-        page: String(filters.page || 1),
-        limit: String(filters.limit || 20)
-    });
-    if (filters.genres && Array.isArray(filters.genres)) {
-        filters.genres.forEach(genre => {
-            if (genre) params.append('genre', genre);
-        });
-    }
-    const data = await this.request(`/anime/search?${params.toString()}`);
-    return data.results || data || [];
-}
-}
-
-// --- UI Components ---
-
-const Skeleton = ({ className }) => (
-<div className={`animate-pulse rounded-md bg-gradient-to-r from-gray-700/30 via-gray-600/30 to-gray-700/30 bg-[length:200%_100%] ${className}`} />
-);
-
-const PageSkeleton = () => (
-    <div className="min-h-screen bg-[#0B0B0B] text-gray-300">
-        <Header />
-        
-        {/* Hero Section Skeleton */}
-        <section className="relative min-h-[80vh] flex items-end overflow-hidden">
-            <Skeleton className="absolute inset-0" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/90 to-[#0B0B0B]/50" />
-            
-            <div className="relative container mx-auto px-4 w-full pb-12 pt-16">
-                <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-center lg:items-end">
-                    {/* Poster Skeleton */}
-                    <div className="w-48 sm:w-64 lg:w-72 flex-shrink-0">
-                        <Skeleton className="w-full h-[432px] rounded-2xl" />
-                    </div>
-                    
-                    {/* Info Skeleton */}
-                    <div className="flex-1 text-center lg:text-left space-y-6">
-                        <div className="space-y-3">
-                            <Skeleton className="h-12 w-3/4 mx-auto lg:mx-0" />
-                            <Skeleton className="h-6 w-1/2 mx-auto lg:mx-0" />
-                        </div>
-                        
-                        <div className="flex flex-wrap justify-center lg:justify-start gap-3">
-                            {[...Array(4)].map((_, i) => (
-                                <Skeleton key={i} className="h-8 w-20 rounded-full" />
-                            ))}
-                        </div>
-                        
-                        <div className="space-y-2">
-                            {[...Array(3)].map((_, i) => (
-                                <Skeleton key={i} className="h-4 w-full" />
-                            ))}
-                        </div>
-                        
-                        <div className="flex flex-wrap justify-center lg:justify-start gap-4">
-                            <Skeleton className="h-12 w-32" />
-                            <Skeleton className="h-12 w-12" />
-                            <Skeleton className="h-12 w-12" />
-                            <Skeleton className="h-12 w-12" />
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-        
-        {/* Main Content Skeleton */}
-        <main className="container mx-auto px-4 py-8 sm:py-12">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 space-y-8">
-                    <Skeleton className="h-48 w-full rounded-2xl" />
-                    <Skeleton className="h-64 w-full rounded-2xl" />
-                    <Skeleton className="h-32 w-full rounded-2xl" />
-                </div>
-                <div className="space-y-6">
-                    <Skeleton className="h-48 w-full rounded-2xl" />
-                    <Skeleton className="h-32 w-full rounded-2xl" />
-                </div>
-            </div>
-        </main>
-        
-        {/* Recommendations Skeleton */}
-        <section className="container mx-auto px-4 py-12">
-            <div className="mb-8">
-                <Skeleton className="h-8 w-64 mb-4" />
-                <Skeleton className="h-6 w-96" />
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
-                {[...Array(12)].map((_, i) => (
-                    <SkeletonCard key={i} />
-                ))}
-            </div>
-        </section>
-    </div>
-);
-
-const InfoCard = ({ title, icon, children, className = "" }) => (
-    <div className={`bg-gradient-to-br from-[#18181B] to-[#1a1a1d] rounded-2xl p-6 sm:p-8 border border-gray-700/50 hover:border-gray-600/50 transition-all duration-300 shadow-xl ${className}`}>
-        <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 bg-[#E50914]/20 rounded-lg border border-[#E50914]/30">
-                {icon}
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-white">
-                {title}
-            </h2>
-        </div>
-        {children}
-    </div>
-);
-
-const DetailItem = ({ label, value, icon }) => (
-    <div className="group flex justify-between items-start py-3 px-4 rounded-lg hover:bg-gray-800/30 transition-colors duration-200">
-        <div className="flex items-center gap-3">
-            {icon && <div className="text-gray-500 group-hover:text-gray-400 transition-colors">{icon}</div>}
-            <span className="text-gray-400 text-sm font-medium">{label}</span>
-        </div>
-        <span className="text-white font-semibold text-sm text-right max-w-[60%]">{value || 'N/A'}</span>
-    </div>
-);
-
-// --- Anime Card Components (Synced with search/page.js) ---
-const SkeletonCard = () => (
-  <div className="rounded-lg overflow-hidden bg-[#18181B] border border-gray-700/30">
-    <Skeleton className="w-full aspect-[2/3]" />
-    <div className="p-4"><Skeleton className="h-5 w-3/4 mb-3" /><Skeleton className="h-4 w-1/2 mb-2" /><Skeleton className="h-4 w-2/3" /></div>
-  </div>
-);
-
-const AnimeHoverPopup = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
-    if (!anime) return null;
-    return (
-        <div className="w-full min-h-60 rounded-xl bg-[#1c1c1f] border border-gray-700 shadow-2xl p-4 text-white flex flex-col" onClick={(e) => e.stopPropagation()}>
-            <div><h3 className="font-bold text-lg line-clamp-2 mb-2">{anime.title_english || anime.title}</h3><div className="flex items-center gap-2 text-xs text-gray-400 mb-3 flex-wrap">{anime.score && <><div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-3.5 h-3.5 fill-current" /><span>{anime.score}</span></div><span className="text-gray-600">•</span></>}<span>{anime.type}</span><span className="text-gray-600">•</span><span>{anime.episodes || '?'} Ep</span>{anime.status && <><span className="text-gray-600">•</span><span className="capitalize">{anime.status.replace(/_/g, ' ')}</span></>}</div><p className="text-sm text-gray-300 line-clamp-4 mb-4">{anime.background || 'No synopsis available.'}</p>{Array.isArray(anime.genre) && anime.genre.length > 0 && <div className="flex flex-wrap gap-1.5 mb-4">{anime.genre.slice(0, 3).map(g => <span key={g} className="text-xs bg-gray-700/50 px-2 py-1 rounded-full">{g}</span>)}</div>}</div>
-            <div className="flex items-center gap-2 mt-auto">
-                <button onClick={() => onAnimeClick(anime)} className="flex-1 bg-[#E50914] hover:bg-red-700 text-white px-4 py-2 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors text-sm"><Play className="w-4 h-4" />Watch Now</button>
-                <button onClick={(e) => { e.stopPropagation(); onToggleWatchlist(anime._id); }} className={`p-2 rounded-lg transition-colors ${isWatchlisted ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`} title={isWatchlisted ? "In Watchlist" : "Add to Watchlist"}><Bookmark className={`w-5 h-5 ${isWatchlisted ? 'fill-current' : ''}`} /></button>
-                <button onClick={(e) => { e.stopPropagation(); onToggleFavorite(anime._id); }} className={`p-2 rounded-lg transition-colors ${isFavorited ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`} title={isFavorited ? "Favorited" : "Add to Favorites"}><Heart className={`w-5 h-5 ${isFavorited ? 'fill-current' : ''}`} /></button>
-            </div>
-        </div>
-    );
-};
-
-const LazyAnimeHoverPopup = dynamic(() => Promise.resolve(AnimeHoverPopup), {
-  loading: () => <div className="w-full min-h-60 rounded-xl bg-[#1c1c1f] border border-gray-700 shadow-2xl p-4 flex flex-col"><Skeleton className="h-5 w-3/4 mb-3" /><Skeleton className="h-4 w-1/2 mb-4" /><Skeleton className="h-12 w-full mb-4" /><Skeleton className="h-4 w-1/4 mb-4" /><div className="flex gap-2 mt-auto"><Skeleton className="h-10 flex-1" /><Skeleton className="h-10 w-10" /></div></div>,
-  ssr: false,
-});
-
-const AnimeCard = ({ anime, onAnimeClick, isFavorited, isWatchlisted, onToggleFavorite, onToggleWatchlist }) => {
-  const [imageError, setImageError] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-  const [popupStyle, setPopupStyle] = useState({});
-  const hoverTimeoutRef = useRef(null);
-  const cardRef = useRef(null);
-  const { image_url, title, title_english, type, episodes, score, aired_from_year, genres, status } = anime;
-  const genreArray = useMemo(() => (typeof genres === 'string' ? genres.split(',').map(g => g.trim()) : (genres || [])), [genres]);
-  
-  const handleMouseEnter = () => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) return;
-    clearTimeout(hoverTimeoutRef.current);
-    hoverTimeoutRef.current = setTimeout(() => {
-        if (cardRef.current) {
-            const rect = cardRef.current.getBoundingClientRect();
-            const popupWidth = 288, popupMargin = 16, spaceRight = window.innerWidth - rect.right;
-            const style = { top: '-2rem', transformOrigin: 'left center' };
-            if (spaceRight > popupWidth + popupMargin) style.left = `calc(100% + ${popupMargin}px)`;
-            else { style.right = `calc(100% + ${popupMargin}px)`; style.transformOrigin = 'right center'; }
-            setPopupStyle(style);
-        }
-        setIsHovered(true);
-    }, 200);
-  };
-  
-  const handleMouseLeave = () => {
-    clearTimeout(hoverTimeoutRef.current);
-    hoverTimeoutRef.current = setTimeout(() => setIsHovered(false), 300);
-  };
-  
-  return (
-    <div className="relative">
-      <div ref={cardRef} className="group bg-[#18181B] rounded-xl overflow-hidden border border-gray-700/30 hover:border-gray-600/50 transition-all duration-300 hover:shadow-xl hover:shadow-black/20 transform hover:-translate-y-1 h-full flex flex-col" onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
-        <div className="aspect-[2/3] relative overflow-hidden">
-          <Image src={imageError ? 'https://placehold.co/400x600/1a1a1a/666666?text=No+Image' : image_url} alt={title_english || title || 'Anime cover'} fill className="object-cover transition-transform duration-500 group-hover:scale-110" onError={() => setImageError(true)} />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
-            <button onClick={(e) => { e.stopPropagation(); onAnimeClick(anime); }} className="bg-[#E50914]/90 backdrop-blur-sm hover:bg-[#E50914] text-white p-4 rounded-full transition-all transform scale-0 group-hover:scale-100" aria-label={`Watch ${title_english || title}`}><Play className="w-6 h-6" /></button>
-          </div>
-          {status && <div className="absolute top-3 left-3"><span className={`px-2 py-1 text-xs font-medium rounded-full backdrop-blur-sm ${status.toLowerCase().includes('airing') ? 'bg-green-600/90' : status.toLowerCase().includes('finished') ? 'bg-blue-600/90' : 'bg-gray-600/90'} text-white`}>{status}</span></div>}
-          <div className="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity"><span className="bg-black/80 backdrop-blur-sm text-white px-2 py-1 rounded-full text-xs font-medium">{episodes || '?'} EP</span></div>
-        </div>
-        <div className="p-4 flex flex-col flex-1">
-          <div className="flex-grow"><h3 className="font-bold text-white text-lg leading-tight mb-2 line-clamp-2 group-hover:text-[#E50914] transition-colors">{title_english || title}</h3><div className="flex items-center justify-between mb-3"><div className="flex items-center gap-2 text-sm text-gray-400"><span className="px-2 py-1 bg-gray-700/50 rounded text-xs">{type || 'N/A'}</span><span>{aired_from_year || 'N/A'}</span></div>{score && <div className="flex items-center gap-1"><Star className="w-4 h-4 text-yellow-500" /><span className="text-yellow-500 font-semibold text-sm">{score}</span></div>}</div></div>
-        </div>
-        <div className="absolute inset-0 cursor-pointer" onClick={() => onAnimeClick(anime)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onAnimeClick(anime); }} aria-label={`View details for ${title_english || title}`} />
-      </div>
-      <div className={`absolute w-72 z-50 transition-all duration-200 ease-out hidden lg:block ${isHovered ? 'scale-105 opacity-100' : 'scale-100 opacity-0 pointer-events-none'}`} style={popupStyle} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
-        {isHovered && <LazyAnimeHoverPopup anime={{...anime, genre: genreArray}} onAnimeClick={onAnimeClick} isFavorited={isFavorited} isWatchlisted={isWatchlisted} onToggleFavorite={onToggleFavorite} onToggleWatchlist={onToggleWatchlist} />}
-      </div>
-    </div>
-  );
-};
-
-
-const useClickOutside = (ref, handler) => {
-    useEffect(() => {
-        const listener = (event) => {
-            if (!ref.current || ref.current.contains(event.target)) {
-                return;
-            }
-            handler(event);
-        };
-
-        document.addEventListener('mousedown', listener);
-        document.addEventListener('touchstart', listener);
-
-        return () => {
-            document.removeEventListener('mousedown', listener);
-            document.removeEventListener('touchstart', listener);
-        };
-    }, [ref, handler]);
-};
-
-// Mobile popup component
-const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
-    const popupRef = useRef(null);
-    
-    // FIX: Moved useMemo hook to the top level of the component.
-    // It's now called on every render, before any potential early returns.
-    const genreArray = useMemo(() => (
-        anime?.genres && typeof anime.genres === 'string' 
-        ? anime.genres.split(',').map(g => g.trim()) 
-        : []
-    ), [anime?.genres]);
-
-    useClickOutside(popupRef, onClose);
-
-    useEffect(() => {
-        document.body.style.overflow = 'hidden';
-        return () => {
-            document.body.style.overflow = 'unset';
-        };
-    }, []);
-
-    if (!anime) return null;
-
-    const synopsis = anime.background || 'No synopsis available.';
-
-    return (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
-            <div
-                ref={popupRef}
-                className="w-full max-w-full sm:max-w-md bg-gradient-to-br from-[#1c1c1f] to-[#121212] border-t-2 sm:border-2 border-[#E50914]/50 rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[90vh] flex flex-col animate-slide-up-fade"
-            >
-                <div className="relative h-48 sm:h-64 rounded-t-2xl overflow-hidden flex-shrink-0">
-                    <Image
-                        src={anime.image_url || 'https://placehold.co/400x256/1a1a1a/666666?text=Anime'}
-                        alt={anime.title_english || anime.title}
-                        fill
-                        className="w-full h-full object-cover"
-                        onError={(e) => { e.currentTarget.src = 'https://placehold.co/400x256/1a1a1a/666666?text=Anime'; }}
-                    />
-                    
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#18181B] via-[#18181B]/70 to-transparent" />
-                    <button onClick={onClose} className="absolute top-4 right-4 bg-black/60 p-2 rounded-full text-white hover:bg-black/80 transition-colors z-10" aria-label="Close popup">
-                        <X className="w-5 h-5" />
-                    </button>
-                    <div className="absolute bottom-0 left-0 p-4 w-full">
-                         <h3 className="font-bold text-xl sm:text-2xl text-white line-clamp-2">{anime.title_english || anime.title}</h3>
-                    </div>
-                </div>
-                <div className="p-4 flex-1 overflow-y-auto no-scrollbar">
-                    <div className="flex items-center gap-2 text-sm text-gray-400 mb-4 flex-wrap">
-                        {anime.score && (<div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-4 h-4 fill-current" /><span>{anime.score}</span></div>)}
-                        {anime.score && <span className="text-gray-600">•</span>}
-                        <span className="bg-gray-700/50 px-2 py-0.5 rounded text-gray-300">{anime.type}</span>
-                        <span className="text-gray-600">•</span>
-                        <span>{anime.episodes || '?'} Ep</span>
-                        {anime.status && <><span className="text-gray-600">•</span><span className="capitalize">{anime.status.replace(/_/g, ' ')}</span></>}
-                    </div>
-
-                    {Array.isArray(genreArray) && genreArray.length > 0 && (
-                         <div className="flex flex-wrap gap-2 mb-4">
-                            {genreArray.map(g => (<span key={g} className="text-xs bg-gray-700/50 px-2.5 py-1 rounded-full">{g}</span>))}
-                        </div>
-                    )}
-                    <p className="text-sm sm:text-base text-gray-300">{synopsis}</p>
-                </div>
-                <div className="flex items-center gap-3 p-4 border-t border-gray-700/50 flex-shrink-0 bg-[#1c1c1f]/50">
-                    <button onClick={onWatchNow} className="flex-1 bg-[#E50914] hover:bg-red-700 text-white px-4 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-transform duration-200 transform hover:scale-105"><Play className="w-5 h-5" />Watch Now</button>
-                    <button onClick={() => onToggleWatchlist(anime._id)} className={`p-3 rounded-lg transition-colors ${isWatchlisted ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`} title={isWatchlisted ? "In Watchlist" : "Add to Watchlist"} aria-pressed={isWatchlisted}><Bookmark className={`w-5 h-5 ${isWatchlisted ? 'fill-current' : ''}`} /></button>
-                    <button onClick={() => onToggleFavorite(anime._id)} className={`p-3 rounded-lg transition-colors ${isFavorited ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`} title={isFavorited ? "Favorited" : "Add to Favorites"} aria-pressed={isFavorited}><Heart className={`w-5 h-5 ${isFavorited ? 'fill-current' : ''}`} /></button>
-                </div>
-            </div>
-        </div>
-    );
-};
+import { AnimeDetailsApiService } from '@/components/anime-detail/shared';
+import { PageSkeleton } from '@/components/anime-detail/PageSkeleton';
+import { InfoCard } from '@/components/anime-detail/InfoCard';
+import { DetailItem } from '@/components/anime-detail/DetailItem';
+import { SkeletonCard } from '@/components/anime-detail/SkeletonCard';
+import { AnimeCard } from '@/components/anime-detail/AnimeCard';
+import { MobileAnimePopup } from '@/components/anime-detail/MobileAnimePopup';
 
 // --- Main Page Component ---
 const AnimeDetailsPage = () => {
@@ -362,8 +34,11 @@ const AnimeDetailsPage = () => {
     const [selectedAnimeForMobile, setSelectedAnimeForMobile] = useState(null);
 
     const { watchlist, favorites, toggleWatchlist, toggleFavorites } = useProfileStore();
-    const isInWatchlist = watchlist.some(a => String(a._id) === animeId);
-    const isInFavorites = favorites.some(a => String(a._id) === animeId);
+    // Build ID sets once per list change instead of scanning the arrays for every card on every render.
+    const watchlistIds = useMemo(() => new Set(watchlist.map(a => String(a._id))), [watchlist]);
+    const favoriteIds = useMemo(() => new Set(favorites.map(a => String(a._id))), [favorites]);
+    const isInWatchlist = watchlistIds.has(String(animeId));
+    const isInFavorites = favoriteIds.has(String(animeId));
     
     const loadAnimeDetails = useCallback(async () => {
         if (!animeId) {
@@ -448,7 +123,7 @@ const AnimeDetailsPage = () => {
         if (!anime) return;
         const firstEpisode = anime.episodes_list?.[0]?.episode_number || 1;
         const safeEpisode = Number.isFinite(Number(firstEpisode)) ? Number(firstEpisode) : 1;
-        router.push(`/watch?id=${encodeURIComponent(animeId)}&episode=${safeEpisode}`);
+        router.push(`/watch?id=${encodeURIComponent(animeId)}&ep=${safeEpisode}`);
     };
 
     if (loading) return <PageSkeleton />;
@@ -682,13 +357,12 @@ const AnimeDetailsPage = () => {
             <Heart className={`w-5 h-5 ${isInFavorites ? 'fill-current' : ''}`} />
           </button>
           
-          <button
-            onClick={() => navigator.share ? navigator.share({ title: anime.title, url: window.location.href }) : navigator.clipboard.writeText(window.location.href)}
+          <ShareButton
+            url={() => animeUrl(anime._id)}
+            title={anime.title_english || anime.title}
+            text={`Watch ${anime.title_english || anime.title} on sakuraTV`}
             className="p-3 rounded-lg transition-all duration-200 border border-gray-600 bg-gray-800/80 text-gray-300 hover:bg-gray-700/80 hover:border-gray-500 backdrop-blur-sm"
-            title="Share"
-          >
-            <Share2 className="w-5 h-5" />
-          </button>
+          />
         </div>
       </div>
     </div>
@@ -943,8 +617,8 @@ const AnimeDetailsPage = () => {
                                                 key={recommendedAnime._id}
                                                 anime={recommendedAnime}
                                                 onAnimeClick={handleAnimeClick}
-                                                isWatchlisted={watchlist.some(a => String(a._id) === String(recommendedAnime._id))}
-                                                isFavorited={favorites.some(a => String(a._id) === String(recommendedAnime._id))}
+                                                isWatchlisted={watchlistIds.has(String(recommendedAnime._id))}
+                                                isFavorited={favoriteIds.has(String(recommendedAnime._id))}
                                                 onToggleWatchlist={toggleWatchlist}
                                                 onToggleFavorite={toggleFavorites}
                                             />
@@ -989,8 +663,8 @@ const AnimeDetailsPage = () => {
                         }
                         setSelectedAnimeForMobile(null);
                     }}
-                    isWatchlisted={watchlist.some(a => String(a._id) === String(selectedAnimeForMobile._id))}
-                    isFavorited={favorites.some(a => String(a._id) === String(selectedAnimeForMobile._id))}
+                    isWatchlisted={watchlistIds.has(String(selectedAnimeForMobile._id))}
+                    isFavorited={favoriteIds.has(String(selectedAnimeForMobile._id))}
                     onToggleWatchlist={toggleWatchlist}
                     onToggleFavorite={toggleFavorites}
                 />

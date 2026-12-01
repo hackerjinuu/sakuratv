@@ -3,37 +3,27 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Trash2, MessageSquare, User, Film, Hash, Calendar, Shield, Loader2, AlertCircle, Search, Eye } from 'lucide-react';
-import { useProfileStore, getAuthToken } from '@/lib/profileStore';
+import { useProfileStore } from '@/lib/profileStore';
+import { apiJson } from '@/lib/api';
+import { API_URL } from '@/lib/config';
+import { Skeleton, SkeletonRows } from '@/components/Skeletons';
 
 // API Service for comment management
 class CommentService {
-    static baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+    static baseUrl = API_URL;
 
+    // Admin routes need the admin-panel session (stv_admin cookie), which is
+    // created by logging in at /admin (with its email code / 2FA step).
     static async request(endpoint, options = {}) {
-        const url = `${this.baseUrl}${endpoint}`;
-        const token = getAuthToken();
-        const config = {
-            headers: {
-                'Content-Type': 'application/json',
-                ...(token && { Authorization: `Bearer ${token}` }),
-                ...options.headers,
-            },
-            ...options,
-        };
-        const response = await fetch(url, config);
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({ message: `HTTP error! status: ${response.status}` }));
-            throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
-        }
-        return response.json();
+        return apiJson(`${this.baseUrl}${endpoint}`, options);
     }
 
     static async getAllComments() {
-        return this.request('/comments/manage');
+        return this.request('/admin/comments/manage'); // admin route (was /comments/manage, which never existed)
     }
 
     static async deleteComment(commentId) {
-        return this.request(`/comments/${commentId}`, { method: 'DELETE' });
+        return this.request(`/admin/comments/${commentId}`, { method: 'DELETE' });
     }
 
     static async deleteReply(commentId, replyId) {
@@ -62,7 +52,9 @@ const ManageCommentsPage = () => {
                 const data = await CommentService.getAllComments();
                 setComments(data.comments || []);
             } catch (err) {
-                setError(err.message || 'Failed to fetch comments.');
+                setError(err.status === 401 || err.status === 403
+                    ? 'ADMIN_LOGIN'
+                    : (err.message || 'Failed to fetch comments.'));
             } finally {
                 setLoading(false);
             }
@@ -98,16 +90,35 @@ const ManageCommentsPage = () => {
         }
     };
     
-    const filteredComments = comments.filter(comment => 
-        comment.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        comment.userId.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        comment.animeId.title.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    // Lowercase the search term once, not three times per comment.
+    const term = searchTerm.toLowerCase();
+    const filteredComments = term
+        ? comments.filter(comment =>
+            (comment.content || '').toLowerCase().includes(term) ||
+            (comment.userId?.username || '').toLowerCase().includes(term) ||
+            (comment.animeId?.title || '').toLowerCase().includes(term))
+        : comments;
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-[#0B0B0B] flex items-center justify-center">
-                <Loader2 className="w-12 h-12 text-[#E50914] animate-spin" />
+            <div className="min-h-screen bg-[#0B0B0B] text-white p-4 sm:p-6 lg:p-8">
+                <div className="max-w-6xl mx-auto">
+                    <Skeleton className="h-9 w-72 mb-3" />
+                    <Skeleton className="h-5 w-96 max-w-full mb-8" />
+                    <Skeleton className="h-11 w-full mb-6 rounded-lg" />
+                    <SkeletonRows count={6} />
+                </div>
+            </div>
+        );
+    }
+
+    if (error === 'ADMIN_LOGIN') {
+        return (
+            <div className="min-h-screen bg-[#0B0B0B] flex flex-col items-center justify-center gap-4 text-white p-6 text-center">
+                <Shield className="w-10 h-10 text-pink-400" />
+                <p className="text-lg">Managing comments needs an admin-panel login (with its security code).</p>
+                <a href="/admin" className="px-5 py-2 rounded-lg bg-pink-600 hover:bg-pink-500 font-semibold">Open admin panel</a>
+                <p className="text-sm text-gray-400">After logging in there, come back and refresh this page.</p>
             </div>
         );
     }

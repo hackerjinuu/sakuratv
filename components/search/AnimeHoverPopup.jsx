@@ -1,0 +1,19 @@
+'use client';
+// Moved verbatim from app/Search/page.js.
+import { Star, Play, Bookmark, Heart } from 'lucide-react';
+
+const AnimeHoverPopup = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
+    if (!anime) return null;
+    return (
+        <div className="w-full min-h-60 rounded-xl bg-[#1c1c1f] border border-gray-700 shadow-2xl p-4 text-white flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div><h3 className="font-bold text-lg line-clamp-2 mb-2">{anime.title_english || anime.title}</h3><div className="flex items-center gap-2 text-xs text-gray-400 mb-3 flex-wrap">{anime.score && <><div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-3.5 h-3.5 fill-current" /><span>{anime.score}</span></div><span className="text-gray-600">•</span></>}<span>{anime.type}</span><span className="text-gray-600">•</span><span>{anime.episodes || '?'} Ep</span>{anime.status && <><span className="text-gray-600">•</span><span className="capitalize">{anime.status.replace(/_/g, ' ')}</span></>}</div><p className="text-sm text-gray-300 line-clamp-4 mb-4">{anime.background || 'No synopsis available.'}</p>{Array.isArray(anime.genre) && anime.genre.length > 0 && <div className="flex flex-wrap gap-1.5 mb-4">{anime.genre.slice(0, 3).map(g => <span key={g} className="text-xs bg-gray-700/50 px-2 py-1 rounded-full">{g}</span>)}</div>}</div>
+            <div className="flex items-center gap-2 mt-auto">
+                <button onClick={() => onAnimeClick(anime)} className="flex-1 bg-[#E50914] hover:bg-red-700 text-white px-4 py-2 rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors text-sm"><Play className="w-4 h-4" />Watch Now</button>
+                <button onClick={(e) => { e.stopPropagation(); onToggleWatchlist(anime._id); }} className={`p-2 rounded-lg transition-colors ${isWatchlisted ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`} title={isWatchlisted ? "In Watchlist" : "Add to Watchlist"}><Bookmark className={`w-5 h-5 ${isWatchlisted ? 'fill-current' : ''}`} /></button>
+                <button onClick={(e) => { e.stopPropagation(); onToggleFavorite(anime._id); }} className={`p-2 rounded-lg transition-colors ${isFavorited ? 'bg-red-600/30 text-red-400' : 'bg-gray-800/80 hover:bg-gray-700/80'} border border-gray-600`} title={isFavorited ? "Favorited" : "Add to Favorites"}><Heart className={`w-5 h-5 ${isFavorited ? 'fill-current' : ''}`} /></button>
+            </div>
+        </div>
+    );
+};
+
+export { AnimeHoverPopup };

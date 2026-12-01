@@ -6,6 +6,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Search, Menu, X } from 'lucide-react';
 import Login from "@/app/login/page";
+import { API_URL } from '@/lib/config';
+import { SkeletonSearchRows } from '@/components/Skeletons';
 
 // --- Custom Hooks ---
 const useDebounce = (value, delay) => {
@@ -69,7 +71,7 @@ const HeaderSearchBar = () => {
     setIsSearching(true);
     try {
       // --- IMPROVEMENT: Uses the unified ApiService class ---
-      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://sakuratv-backend.onrender.com/api';
+      const baseUrl = API_URL;
       const response = await fetch(`${baseUrl}/anime/search?q=${encodeURIComponent(query)}&limit=5`);
       if (!response.ok) throw new Error('Network response was not ok');
       const data = await response.json();
@@ -108,13 +110,13 @@ const HeaderSearchBar = () => {
           className="w-full px-4 py-2 pl-10 pr-4 bg-gray-800/50 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E50914] focus:border-transparent transition-all"
         />
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-        {isSearching && (
-          <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-            <div className="w-4 h-4 animate-spin rounded-full border-2 border-gray-400 border-t-[#E50914]"></div>
-          </div>
-        )}
       </form>
-      {showResults && searchResults.length > 0 && (
+      {isSearching && (
+        <div className="absolute top-full left-0 right-0 mt-2 bg-[#18181B] border border-gray-700 rounded-lg shadow-xl z-50 overflow-hidden">
+          <SkeletonSearchRows count={4} />
+        </div>
+      )}
+      {!isSearching && showResults && searchResults.length > 0 && (
         <div className="absolute top-full left-0 right-0 mt-2 bg-[#18181B] border border-gray-700 rounded-lg shadow-xl z-50 max-h-96 overflow-y-auto">
           {searchResults.map((anime) => (
              <Link key={anime._id} href={`/anime-detail?id=${anime._id}`} className="flex items-center gap-3 p-3 hover:bg-gray-700/50 cursor-pointer transition-colors border-b border-gray-700/50 last:border-b-0">

@@ -1,5 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import {
   User,
@@ -97,7 +98,10 @@ export default function UserProfilePanel() {
       if (!username || !email || !password || !confirmPassword) return { valid: false, msg: 'Please fill in all fields' };
       if (username.length < 3) return { valid: false, msg: 'Username must be at least 3 characters long' };
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { valid: false, msg: 'Please enter a valid email address' };
+      // Keep in sync with passwordProblem() in sakuratv-backend/utils/helpers.js
       if (password.length < 8) return { valid: false, msg: 'Password must be at least 8 characters long' };
+      if (password.length > 128) return { valid: false, msg: 'Password must be at most 128 characters long' };
+      if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return { valid: false, msg: 'Password must contain at least one letter and one number' };
       if (password !== confirmPassword) return { valid: false, msg: 'Passwords do not match' };
     }
     return { valid: true };
@@ -123,12 +127,12 @@ export default function UserProfilePanel() {
             setSuccess('Login successful! Welcome back.');
         } else {
             await register(username, email, password, confirmPassword);
-            setSuccess('Account created successfully! Welcome.');
+            setSuccess('Account created! We sent a link to your email: open it to verify your account before commenting.');
         }
         setTimeout(() => {
             setDialogOpen(false);
             resetFormState();
-        }, 1500);
+        }, mode === 'login' ? 1500 : 4000);
     } catch (err) {
       setError(err.message || 'An unexpected error occurred. Please try again.');
     } finally {
@@ -209,6 +213,11 @@ export default function UserProfilePanel() {
                     <Input id="password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} className="bg-gray-800/50 border-gray-600 text-white pr-10 focus:border-[#E50914]" placeholder="••••••••" required disabled={isLoading} />
                     <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-white" disabled={isLoading}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>
                   </div>
+                  {mode === 'login' && (
+                    <div className="text-right">
+                      <Link href="/forgot-password" className="text-xs text-gray-400 hover:text-white">Forgot password?</Link>
+                    </div>
+                  )}
                 </div>
                 {mode === 'register' && (
                   <div className="space-y-2">
