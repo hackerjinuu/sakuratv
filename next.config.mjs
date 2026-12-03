@@ -1,10 +1,30 @@
+import { ANILUT_HOSTS } from './lib/anilutHosts.mjs';
 // Where the backend runs. The browser never talks to it directly: requests to
 // /api/* and /uploads/* on this site are forwarded there (same-origin, so the
 // login cookies are first-party).
 const BACKEND_ORIGIN = (process.env.BACKEND_ORIGIN || 'http://localhost:3001').replace(/\/$/, '');
 
+// Video player domains the browser may load in iframes. Keep in sync with the
+// backend's EMBED_ALLOWED_HOSTS (a domain also allows its subdomains).
+const EMBED_HOSTS = (process.env.EMBED_ALLOWED_HOSTS || 'youtube.com,youtube-nocookie.com,youtu.be,vimeo.com')
+  .split(',')
+  .map(h => h.trim().toLowerCase().replace(/^\*\./, ''))
+  .filter(h => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h));
+const FRAME_SRC = ["'self'", ...ANILUT_HOSTS.map(h => `https://${h}`), ...EMBED_HOSTS.flatMap(h => [`https://${h}`, `https://*.${h}`])].join(' ');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async headers() {
+    return [{
+      source: '/:path*',
+      headers: [
+        // Only allow-listed players can load in iframes; no other site can frame SakuraTV.
+        { key: 'Content-Security-Policy', value: `frame-src ${FRAME_SRC}; frame-ancestors 'self'` },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      ],
+    }];
+  },
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${BACKEND_ORIGIN}/api/:path*` },
