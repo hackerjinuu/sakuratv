@@ -14,14 +14,26 @@ const FRAME_SRC = ["'self'", ...ANILUT_HOSTS.map(h => `https://${h}`), ...EMBED_
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  poweredByHeader: false, // don't advertise the framework version
   async headers() {
     return [{
       source: '/:path*',
       headers: [
         // Only allow-listed players can load in iframes; no other site can frame SakuraTV.
-        { key: 'Content-Security-Policy', value: `frame-src ${FRAME_SRC}; frame-ancestors 'self'` },
+        // Also: no plugins (<object>/<embed>), no <base> tag hijacking, forms only post to this site.
+        { key: 'Content-Security-Policy', value: `frame-src ${FRAME_SRC}; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'` },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        // Older browsers that don't read frame-ancestors.
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        // Browser features the site never uses (fullscreen stays allowed for the player).
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()' },
+        // Pages opened from SakuraTV can't reach back into this tab.
+        { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
+        // HTTPS only, for two years, once deployed (browsers ignore it on plain http://localhost).
+        ...(process.env.NODE_ENV === 'production'
+          ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]
+          : []),
       ],
     }];
   },
