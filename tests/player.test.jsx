@@ -128,7 +128,10 @@ describe('VideoPlayerSection', () => {
     expect(frame.hasAttribute('sandbox')).toBe(false);
     expect(frame.getAttribute('allow')).toContain('autoplay');
     expect(frame.getAttribute('src')).toBe('https://zokoanime.video/stream/mal/21/1/sub?color=e50914&autoplay=1&time=42&asi=0&autonext=1');
-    expect(screen.getByLabelText('sakuraTV player watermark').textContent).toBe('sakuraTV');
+    const watermark = screen.getByLabelText('sakuraTV player watermark');
+    expect(watermark.textContent).toBe('sakuraTV');
+    expect(watermark.className).toContain('bg-black');
+    expect(watermark.className).not.toContain('bg-black/');
 
     // Switch to Dub track -> Zokoanime (Dub)
     fireEvent.click(screen.getByRole('button', { name: 'Dub' }));
