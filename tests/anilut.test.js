@@ -99,3 +99,23 @@ test('resolves movie paths, diacritics, year tags, and duplicate uploads', async
   const nsRes = await GET(new Request('http://localhost/stream-sources?title=Naruto%3A+Shippuden&episode=1&season=1'));
   expect(await nsRes.json()).toEqual({ sources: [{ id: 'anilut-0', server: 'Anilut 1', embedUrl: embedNs }] });
 });
+
+test('places ravok.buzz first as the main server when multiple hosts exist', async () => {
+  const opEntry = { title: 'One Piece', slug: 'one-piece', kind: 'series', path: '/series/one-piece' };
+  const epPath = '/episode/one-piece-1x1/';
+  const ruby = 'https://rubystm.com/e/op1';
+  const ravok = 'https://ravok.buzz/video/op1';
+  const vidmoly = 'https://vidmoly.net/embed-op1.html';
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(reply([opEntry]))
+    .mockResolvedValueOnce(reply({ page: opEntry, episodeLinks: [{ slug: 'one-piece', season: 1, episode: 1, path: epPath }] }))
+    .mockResolvedValueOnce(reply([{ url: ruby }, { url: ravok }, { url: vidmoly }])));
+  const res = await GET(new Request('http://localhost/stream-sources?title=One+Piece&episode=1&season=1'));
+  expect(await res.json()).toEqual({
+    sources: [
+      { id: 'anilut-0', server: 'Anilut 1', embedUrl: ravok },
+      { id: 'anilut-1', server: 'Anilut 2', embedUrl: ruby },
+      { id: 'anilut-2', server: 'Anilut 3', embedUrl: vidmoly },
+    ],
+  });
+});

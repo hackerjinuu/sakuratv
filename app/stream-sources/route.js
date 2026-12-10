@@ -100,10 +100,21 @@ async function resolveSources(title, episode, season, kind, signal) {
       if (!path) continue;
     }
     const embeds = await query('embeds', { path }, signal);
-    const urls = new Set(embeds.map(item => item?.url).filter(url =>
-      isSafeEmbedUrl(url, ANILUT_HOSTS) && ANILUT_HOSTS.includes(new URL(url).hostname)));
-    if (urls.size) {
-      return Array.from(urls, (embedUrl, i) => ({
+    const urls = Array.from(new Set(embeds.map(item => item?.url).filter(url => {
+      if (!isSafeEmbedUrl(url, ANILUT_HOSTS)) return false;
+      const host = new URL(url).hostname.toLowerCase();
+      return ANILUT_HOSTS.includes(host) || host === 'ravok.buzz' || host.endsWith('.ravok.buzz');
+    })));
+    // Keep https://ravok.buzz/ as the main server first, with other hosts as secondary options.
+    urls.sort((a, b) => {
+      const isRavok = u => {
+        const h = new URL(u).hostname.toLowerCase();
+        return h === 'ravok.buzz' || h.endsWith('.ravok.buzz');
+      };
+      return Number(isRavok(b)) - Number(isRavok(a));
+    });
+    if (urls.length) {
+      return urls.map((embedUrl, i) => ({
         id: 'anilut-' + i, server: 'Anilut ' + (i + 1), embedUrl,
       }));
     }
