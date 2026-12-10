@@ -115,18 +115,20 @@ describe('VideoPlayerSection', () => {
     expect(frame.getAttribute('sandbox')).not.toMatch(/allow-top-navigation/);
     expect(frame.getAttribute('sandbox')).not.toContain('allow-popups');
     expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
+    expect(screen.queryByLabelText('sakuraTV player watermark')).toBeNull();
 
     // Change secondary server via dropdown
     fireEvent.change(screen.getByLabelText('Video server'), { target: { value: 'anilut-1' } });
     frame = screen.getByTitle('Video player: Anilut 2');
     expect(frame.getAttribute('src')).toBe(one);
 
-    // Switch to Sub track -> Zokoanime (Sub) without sandbox
+    // Switch to Sub track -> Zokoanime (Sub) without sandbox, with sakuraTV watermark
     fireEvent.click(screen.getByRole('button', { name: 'Sub' }));
     frame = screen.getByTitle('Video player: Zokoanime (Sub)');
     expect(frame.hasAttribute('sandbox')).toBe(false);
     expect(frame.getAttribute('allow')).toContain('autoplay');
     expect(frame.getAttribute('src')).toBe('https://zokoanime.video/stream/mal/21/1/sub?color=e50914&autoplay=1&time=42&asi=0&autonext=1');
+    expect(screen.getByLabelText('sakuraTV player watermark').textContent).toBe('sakuraTV');
 
     // Switch to Dub track -> Zokoanime (Dub)
     fireEvent.click(screen.getByRole('button', { name: 'Dub' }));
