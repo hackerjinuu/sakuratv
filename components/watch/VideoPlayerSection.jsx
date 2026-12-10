@@ -237,16 +237,8 @@ const VideoPlayerSection = React.memo(({
           </div>
         )}
         {skipNotice && showRealPlayer && (
-          <div className="absolute top-3 left-3 z-30 bg-black/80 border border-white/20 text-white text-xs px-3 py-1.5 rounded-md pointer-events-none">
+          <div className="absolute top-3 right-3 z-30 bg-black/80 border border-white/20 text-white text-xs px-3 py-1.5 rounded-md pointer-events-none">
             {skipNotice}
-          </div>
-        )}
-        {showRealPlayer && iframeSrc && isZokoanime && (
-          <div
-            aria-label="sakuraTV player watermark"
-            className="absolute top-0 right-0 z-30 w-[13.5%] min-w-[154px] h-[9%] min-h-[42px] bg-black rounded-bl-[10px] flex items-center justify-center pointer-events-none select-none"
-          >
-            <span className="text-sm sm:text-base lg:text-lg font-bold tracking-tight text-[#E50914]">sakuraTV</span>
           </div>
         )}
         {showRealPlayer && iframeSrc ? (
