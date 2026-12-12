@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useState, useRef, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Search, Menu, X } from 'lucide-react';
-import Login from "@/app/login/page";
+import UserMenu from "@/components/account/UserMenu";
 import { API_URL } from '@/lib/config';
 import { SkeletonSearchRows } from '@/components/Skeletons';
+import { formatScore } from '@/lib/utils';
 
 // --- Custom Hooks ---
 const useDebounce = (value, delay) => {
@@ -52,6 +53,8 @@ const HeaderSearchBar = () => {
   const [isSearching, setIsSearching] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const searchRef = useRef(null);
+  // The term just submitted with Enter; its suggestions shouldn't pop up afterwards.
+  const submittedRef = useRef(null);
   const router = useRouter();
 
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
@@ -77,7 +80,7 @@ const HeaderSearchBar = () => {
       const data = await response.json();
       const results = data.results || [];
       setSearchResults(results);
-      setShowResults(true);
+      setShowResults(submittedRef.current !== query.trim());
     } catch (error) {
       console.error('Search failed:', error);
       setSearchResults([]);
@@ -90,12 +93,14 @@ const HeaderSearchBar = () => {
     performSearch(debouncedSearchTerm);
   }, [debouncedSearchTerm, performSearch]);
 
-  const handleInputChange = (e) => setSearchTerm(e.target.value);
+  const handleInputChange = (e) => { submittedRef.current = null; setSearchTerm(e.target.value); };
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     if (searchTerm.trim()) {
-      router.push(`/Search?search=${encodeURIComponent(searchTerm.trim())}`);
+      submittedRef.current = searchTerm.trim();
+      setShowResults(false);
+      router.push(`/search?q=${encodeURIComponent(searchTerm.trim())}`);
     }
   };
 
@@ -121,13 +126,13 @@ const HeaderSearchBar = () => {
           {searchResults.map((anime) => (
              <Link key={anime._id} href={`/anime-detail?id=${anime._id}`} className="flex items-center gap-3 p-3 hover:bg-gray-700/50 cursor-pointer transition-colors border-b border-gray-700/50 last:border-b-0">
               <div className="w-12 h-16 flex-shrink-0 rounded overflow-hidden bg-gray-700 relative">
-                <Image src={anime.image_url} alt={anime.title_english || anime.title} layout="fill" className="object-cover" />
+                <Image src={anime.image_url} alt={anime.title_english || anime.title} fill sizes="48px" className="object-cover" />
               </div>
               <div className="flex-1 min-w-0">
                 <h4 className="text-white font-medium line-clamp-1 mb-1">{anime.title_english || anime.title}</h4>
                 <div className="flex items-center gap-2 text-xs text-gray-400">
                   <span>{anime.type}</span> • <span>{anime.aired_from_year}</span>
-                  {anime.score && (<><span>•</span><div className="flex items-center gap-1"><StarIcon className="w-3 h-3 text-yellow-500" /><span>{anime.score}</span></div></>)}
+                  {anime.score && (<><span>•</span><div className="flex items-center gap-1"><StarIcon className="w-3 h-3 text-yellow-500" /><span>{formatScore(anime.score)}</span></div></>)}
                 </div>
               </div>
             </Link>
@@ -139,8 +144,20 @@ const HeaderSearchBar = () => {
 };
 
 
+// Top-level pages in the menu. The current one is highlighted.
+const NAV_LINKS = [
+    { href: '/', label: 'Home', mobileLabel: 'Home', match: (p) => p === '/' },
+    { href: '/search', label: 'Search', mobileLabel: 'Browse', match: (p) => p.toLowerCase().startsWith('/search') },
+    { href: '/community', label: 'Community', mobileLabel: 'Community', match: (p) => p.startsWith('/community') },
+];
+
+const navClass = (active) => active
+    ? 'text-white font-semibold border-b-2 border-[#E50914] pb-0.5'
+    : 'text-gray-300 hover:text-white transition-colors';
+
 const Header = () => {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const pathname = usePathname() || '';
 
     return (
         <header className="bg-black/50 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-800">
@@ -151,17 +168,18 @@ const Header = () => {
                     </Link>
                     <div className="hidden md:flex items-center gap-6 flex-1 ml-6">
                         <nav className="flex items-center gap-6">
-                            <Link href="/" className="text-gray-300 hover:text-white transition-colors">Home</Link>
-                            <Link href="/Search" className="text-gray-300 hover:text-white transition-colors">Search</Link>
-                            <Link href="/community" className="text-gray-300 font-medium">Community</Link>
+                            {NAV_LINKS.map(link => {
+                                const active = link.match(pathname);
+                                return <Link key={link.href} href={link.href} className={navClass(active)} aria-current={active ? 'page' : undefined}>{link.label}</Link>;
+                            })}
                         </nav>
                         <HeaderSearchBar />
                     </div>
                     <div className="flex items-center gap-4">
-                        <Link href="/Search" className="md:hidden text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
+                        <Link href="/search" className="md:hidden text-gray-400 hover:text-white p-2 rounded-md hover:bg-gray-700/50 transition-colors">
                             <Search className="w-5 h-5" />
                         </Link>
-                        <Login />
+                        <UserMenu />
                         <button
                             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                             className="md:hidden p-2 text-gray-400 hover:text-white" aria-label="Toggle mobile menu">
@@ -175,9 +193,10 @@ const Header = () => {
                         <div className="space-y-4">
                             <HeaderSearchBar />
                             <nav className="flex flex-col space-y-3">
-                                <Link href="/" className="text-gray-300 hover:text-white transition-colors" onClick={() => setIsMobileMenuOpen(false)}>Home</Link>
-                                <Link href="/Search" className="text-gray-300 hover:text-white transition-colors" onClick={() => setIsMobileMenuOpen(false)}>Browse</Link>
-                                <Link href="/community" className="text-[#E50914] font-medium" onClick={() => setIsMobileMenuOpen(false)}>Community</Link>
+                                {NAV_LINKS.map(link => {
+                                    const active = link.match(pathname);
+                                    return <Link key={link.href} href={link.href} className={active ? 'text-[#E50914] font-semibold' : 'text-gray-300 hover:text-white transition-colors'} aria-current={active ? 'page' : undefined} onClick={() => setIsMobileMenuOpen(false)}>{link.mobileLabel}</Link>;
+                                })}
                             </nav>
                         </div>
                     </div>

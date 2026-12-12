@@ -4,6 +4,7 @@ import { useEffect, useRef, useMemo } from 'react';
 import Image from 'next/image';
 import { Play, Star, Bookmark, Heart, X } from 'lucide-react';
 import { useClickOutside } from './shared';
+import { formatScore } from '@/lib/utils';
 
 // Mobile popup component
 const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
@@ -40,7 +41,7 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorit
                     <Image
                         src={anime.image_url || 'https://placehold.co/400x256/1a1a1a/666666?text=Anime'}
                         alt={anime.title_english || anime.title}
-                        fill
+                        fill sizes="100vw"
                         className="w-full h-full object-cover"
                         onError={(e) => { e.currentTarget.src = 'https://placehold.co/400x256/1a1a1a/666666?text=Anime'; }}
                     />
@@ -55,7 +56,7 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow, isWatchlisted, isFavorit
                 </div>
                 <div className="p-4 flex-1 overflow-y-auto no-scrollbar">
                     <div className="flex items-center gap-2 text-sm text-gray-400 mb-4 flex-wrap">
-                        {anime.score && (<div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-4 h-4 fill-current" /><span>{anime.score}</span></div>)}
+                        {anime.score && (<div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-4 h-4 fill-current" /><span>{formatScore(anime.score)}</span></div>)}
                         {anime.score && <span className="text-gray-600">•</span>}
                         <span className="bg-gray-700/50 px-2 py-0.5 rounded text-gray-300">{anime.type}</span>
                         <span className="text-gray-600">•</span>

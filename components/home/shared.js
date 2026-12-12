@@ -95,7 +95,8 @@ class ApiService {
   }
 
   static async getList(type = 'trending', page = 1, limit = 18) {
-      return this.request(`/anime/${type}?page=${page}&limit=${limit}`);
+      const route = type === 'topRated' ? 'top-rated' : type;
+      return this.request(`/anime/${route}?page=${page}&limit=${limit}`);
   }
 
   static async getAnimeDetails(id) {

@@ -1,5 +1,5 @@
 'use client';
-// Helpers used by app/Search/page.js and its components (moved from the page file).
+// Helpers used by app/search/page.js and its components (moved from the page file).
 import { useState, useEffect, useMemo } from 'react';
 import { useProfileStore as useSharedProfileStore } from '@/lib/profileStore';
 import { authFetch } from '@/lib/api';
@@ -59,7 +59,6 @@ const useProfileStore = () => {
 
   const showToast = (message, type = 'info') => {
       setToast({ message, type, id: Date.now() });
-      setTimeout(() => setToast(null), 3000);
   };
 
   // Load the user's lists once logged in (also confirms the session).
@@ -91,6 +90,7 @@ const useProfileStore = () => {
     favorites,
     watchlist,
     toast,
+    dismissToast: () => setToast(null),
     logout: store.logout,
     toggleFavorites: (id) => toggle('favorites', id),
     toggleWatchlist: (id) => toggle('watchlist', id),

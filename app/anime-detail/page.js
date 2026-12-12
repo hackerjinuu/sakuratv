@@ -2,6 +2,7 @@
 import { useState, useEffect, Suspense, useCallback, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
+import Link from 'next/link';
 import { Play, Star, Bookmark, Heart, Trophy, Film, Tv, Tag, Plus, Calendar, Book, Clock, Building, Activity } from 'lucide-react';
 import ShareButton from '@/components/ShareButton';
 import { animeUrl } from '@/lib/share';
@@ -15,6 +16,8 @@ import { DetailItem } from '@/components/anime-detail/DetailItem';
 import { SkeletonCard } from '@/components/anime-detail/SkeletonCard';
 import { AnimeCard } from '@/components/anime-detail/AnimeCard';
 import { MobileAnimePopup } from '@/components/anime-detail/MobileAnimePopup';
+import { formatScore } from '@/lib/utils';
+import { usePageMeta } from '@/lib/usePageMeta';
 
 // --- Main Page Component ---
 const AnimeDetailsPage = () => {
@@ -24,6 +27,7 @@ const AnimeDetailsPage = () => {
     const animeId = animeIdRaw ? String(animeIdRaw) : '';
 
     const [anime, setAnime] = useState(null);
+    usePageMeta(anime && (anime.title_english || anime.title), anime?.background);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [showFullDescription, setShowFullDescription] = useState(false);
@@ -213,7 +217,7 @@ const AnimeDetailsPage = () => {
     <Image
       src={anime.image_url || 'https://placehold.co/1920x1080?text=Anime'}
       alt={anime.title}
-      fill
+      fill sizes="100vw"
       className="object-cover scale-110 blur-sm"
       priority
       onError={(e) => e.currentTarget.src = 'https://placehold.co/1920x1080?text=Anime'}
@@ -276,7 +280,7 @@ const AnimeDetailsPage = () => {
         <div className="flex flex-wrap justify-center lg:justify-start items-center gap-x-3 gap-y-2">
           <div className="flex items-center gap-1.5 bg-gray-900/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-gray-700/50">
             <Star className="w-4 h-4 text-yellow-400 fill-current" />
-            <span className="font-semibold text-yellow-400 text-sm">{anime.score || 'N/A'}</span>
+            <span className="font-semibold text-yellow-400 text-sm">{formatScore(anime.score)}</span>
           </div>
           
           <div className="flex items-center gap-1.5 bg-gray-900/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-gray-700/50">
@@ -298,9 +302,9 @@ const AnimeDetailsPage = () => {
         {anime.genre && anime.genre.length > 0 && (
           <div className="flex flex-wrap justify-center lg:justify-start gap-2">
             {anime.genre.slice(0, 4).map((genre, index) => (
-              <span key={index} className="bg-[#E50914]/20 text-[#E50914] px-2.5 py-1 rounded-full text-xs font-medium border border-[#E50914]/30 backdrop-blur-sm">
+              <Link key={index} href={`/search?genre=${encodeURIComponent(genre)}`} className="bg-gray-900/80 text-gray-100 px-2.5 py-1 rounded-full text-xs font-medium border border-gray-600 hover:border-[#E50914] hover:text-white backdrop-blur-sm transition-colors">
                 {genre}
-              </span>
+              </Link>
             ))}
           </div>
         )}
@@ -315,7 +319,8 @@ const AnimeDetailsPage = () => {
           {anime.background && anime.background.length > 200 && (
             <button
               onClick={() => setShowFullDescription(!showFullDescription)}
-              className="text-[#E50914] hover:text-red-400 text-xs font-medium mt-2 transition-colors flex items-center gap-1"
+              className="text-white hover:text-red-300 text-sm font-semibold mt-2 underline underline-offset-4 decoration-[#E50914] transition-colors flex items-center gap-1"
+              aria-expanded={showFullDescription}
             >
               {showFullDescription ? 'Show Less' : 'Read More'}
               <span className="text-xs">{showFullDescription ? '↑' : '↓'}</span>
@@ -376,12 +381,7 @@ const AnimeDetailsPage = () => {
             <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="lg:col-span-2 space-y-6">
-                        <InfoCard title="Synopsis" icon={<Film className="w-5 h-5 text-[#E50914]" />}>
-                            <div className="bg-gray-900/30 rounded-lg p-4 border border-gray-700/30">
-                                <p className="text-gray-300 leading-relaxed text-sm sm:text-base">{anime.background || 'No synopsis available.'}</p>
-                            </div>
-                        </InfoCard>
-                        
+                        {/* The synopsis is shown once, at the top (with Read More). */}
                         <InfoCard title="Details" icon={<Tv className="w-5 h-5 text-[#E50914]" />}>
                             <div className="space-y-1">
                                 <DetailItem 
@@ -441,9 +441,9 @@ const AnimeDetailsPage = () => {
                             <InfoCard title="Genres" icon={<Tag className="w-5 h-5 text-[#E50914]" />}>
                                 <div className="flex flex-wrap gap-2">
                                     {anime.genre.map((g, index) => g && (
-                                        <span key={index} className="bg-gradient-to-r from-[#E50914]/20 to-[#E50914]/10 text-[#E50914] px-3 py-1.5 rounded-full text-xs font-medium border border-[#E50914]/30 hover:border-[#E50914]/50 transition-colors cursor-pointer">
+                                        <Link key={index} href={`/search?genre=${encodeURIComponent(g)}`} className="bg-gray-800 text-gray-100 px-3 py-1.5 rounded-full text-xs font-medium border border-gray-600 hover:border-[#E50914] hover:text-white transition-colors">
                                             {g}
-                                        </span>
+                                        </Link>
                                     ))}
                                 </div>
                             </InfoCard>
@@ -503,7 +503,7 @@ const AnimeDetailsPage = () => {
                                             <Star className="w-4 h-4 text-yellow-400 fill-current" />
                                             <span className="text-gray-300 font-medium text-sm">Score</span>
                                         </div>
-                                        <span className="text-xl font-bold text-yellow-400">{anime.score || 'N/A'}</span>
+                                        <span className="text-xl font-bold text-yellow-400">{formatScore(anime.score)}</span>
                                     </div>
                                 </div>
                                 
@@ -639,7 +639,7 @@ const AnimeDetailsPage = () => {
                                         <h3 className="text-lg font-semibold text-white mb-2">No Recommendations Found</h3>
                                         <p className="text-gray-400 mb-4 text-sm">We couldn&apos;t find similar anime based on this title&apos;s genres.</p>
                                         <button
-                                            onClick={() => router.push('/Search')}
+                                            onClick={() => router.push('/search')}
                                             className="bg-[#E50914] hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition-colors text-sm"
                                         >
                                             Browse All Anime

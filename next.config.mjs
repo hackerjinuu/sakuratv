@@ -35,6 +35,9 @@ const nextConfig = {
           ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]
           : []),
       ],
+    }, {
+      source: '/:action(reset-password|verify-email)',
+      headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
     }];
   },
   async rewrites() {

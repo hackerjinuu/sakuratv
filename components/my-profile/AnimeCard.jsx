@@ -2,6 +2,7 @@
 // Moved verbatim from app/my-profile/page.js.
 import { X, Star, Play } from 'lucide-react';
 import { CustomImage } from './CustomImage';
+import { formatScore } from '@/lib/utils';
 
 const AnimeCard = ({ anime, onRemove, onPlay }) => {
   return (
@@ -25,14 +26,12 @@ const AnimeCard = ({ anime, onRemove, onPlay }) => {
       </div>
       <div className="p-3">
         <h3 className="font-semibold text-white truncate group-hover:text-[#E50914] transition-colors">{anime.title_english || anime.title}</h3>
-        <div className="flex justify-between items-center text-xs text-gray-400 mt-1">
+        <div className="flex justify-between items-center gap-2 text-xs text-gray-400 mt-1">
           <span>{anime.type}</span>
-          {anime.score && (
-            <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
               <Star className="w-3 h-3 text-yellow-500" />
-              <span>{anime.score}</span>
+              <span>{formatScore(anime.score)}</span>
             </div>
-          )}
         </div>
       </div>
       {onRemove && (

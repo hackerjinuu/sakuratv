@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/public-profile/EmptyState';
 import { SkeletonCard } from '@/components/public-profile/SkeletonCard';
 import { LazyAnimeCard } from '@/components/public-profile/LazyAnimeCard';
 import { MobileAnimePopup } from '@/components/public-profile/MobileAnimePopup';
+import { usePageMeta } from '@/lib/usePageMeta';
 
 // --- Main App Component ---
 export default function PublicProfilePage() {
@@ -28,6 +29,7 @@ function App() {
     const router = useRouter();
     const username = searchParams.get('username');
     const [userProfile, setUserProfile] = useState(null);
+    usePageMeta(userProfile?.username && `${userProfile.username}'s profile`, userProfile?.username && `${userProfile.username}'s anime lists and activity on sakuraTV.`);
     const [watchList, setWatchList] = useState([]);
     const [favoritesList, setFavoritesList] = useState([]);
     const [activities, setActivities] = useState([]);

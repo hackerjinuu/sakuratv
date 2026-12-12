@@ -1,11 +1,12 @@
 'use client';
-// Moved verbatim from app/Search/page.js.
+// Moved verbatim from app/search/page.js.
 import { useState, useEffect, useMemo, useRef } from 'react';
 import Image from 'next/image';
 import { Star, Play, Plus, X } from 'lucide-react';
 import ShareButton from '@/components/ShareButton';
 import { animeUrl } from '@/lib/share';
 import { useClickOutside } from './shared';
+import { formatScore } from '@/lib/utils';
 
 const MobileAnimePopup = ({ anime, onClose, onWatchNow }) => {
     const popupRef = useRef(null);
@@ -38,7 +39,7 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow }) => {
                     <Image 
                         src={imageUrl} 
                         alt={anime.title_english || anime.title} 
-                        fill
+                        fill sizes="100vw"
                         className="object-cover" 
                         onError={() => setImageError(true)} 
                     />
@@ -46,7 +47,7 @@ const MobileAnimePopup = ({ anime, onClose, onWatchNow }) => {
                     <button onClick={onClose} className="absolute top-4 right-4 bg-black/60 p-2 rounded-full text-white hover:bg-black/80 z-10"><X className="w-5 h-5" /></button>
                     <div className="absolute bottom-0 left-0 p-4 w-full"><h3 className="font-bold text-xl sm:text-2xl text-white line-clamp-2">{anime.title_english || anime.title}</h3></div>
                 </div>
-                <div className="p-4 flex-1 overflow-y-auto no-scrollbar"><div className="flex items-center gap-2 text-sm text-gray-400 mb-4 flex-wrap">{anime.score && <><div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-4 h-4 fill-current" /><span>{anime.score}</span></div><span className="text-gray-600">•</span></>}<span className="bg-gray-700/50 px-2 py-0.5 rounded text-gray-300">{anime.type}</span><span className="text-gray-600">•</span><span>{anime.episodes || '?'} Ep</span>{anime.anime_genre && <><span className="text-gray-600">•</span><span>{anime.anime_genre}</span></>}
+                <div className="p-4 flex-1 overflow-y-auto no-scrollbar"><div className="flex items-center gap-2 text-sm text-gray-400 mb-4 flex-wrap">{anime.score && <><div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-4 h-4 fill-current" /><span>{formatScore(anime.score)}</span></div><span className="text-gray-600">•</span></>}<span className="bg-gray-700/50 px-2 py-0.5 rounded text-gray-300">{anime.type}</span><span className="text-gray-600">•</span><span>{anime.episodes || '?'} Ep</span>{anime.anime_genre && <><span className="text-gray-600">•</span><span>{anime.anime_genre}</span></>}
                 {anime.status && <><span className="text-gray-600">•</span><span className="capitalize">{anime.status.replace(/_/g, ' ')}</span></>}</div>{Array.isArray(genreArray) && genreArray.length > 0 && <div className="flex flex-wrap gap-2 mb-4">{genreArray.map(g => <span key={g} className="text-xs bg-gray-700/50 px-2.5 py-1 rounded-full">{g}</span>)}</div>}<p className="text-sm sm:text-base text-gray-300">{synopsis}</p></div>
                 <div className="flex items-center gap-3 p-4 border-t border-gray-700/50 flex-shrink-0 bg-[#1c1c1f]/50"><button onClick={onWatchNow} className="flex-1 bg-[#E50914] hover:bg-red-700 text-white px-4 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-transform hover:scale-105"><Play className="w-5 h-5" />Watch Now</button><button className="p-3 rounded-lg bg-gray-800/80 hover:bg-gray-700/80 border border-gray-600"><Plus className="w-6 h-6" /></button><ShareButton url={() => animeUrl(anime._id)} title={anime.title_english || anime.title} text={`Watch ${anime.title_english || anime.title} on sakuraTV`} className="p-3 rounded-lg bg-gray-800/80 hover:bg-gray-700/80 border border-gray-600" /></div>
             </div>

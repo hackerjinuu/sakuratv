@@ -9,7 +9,7 @@ const NewsArticleCard = ({ article }) => (
         <Image 
           src={article.imageUrl} 
           alt={article.title} 
-          fill
+          fill sizes="(min-width: 768px) 33vw, 100vw"
           style={{ objectFit: 'cover' }}
           className="group-hover:scale-105 transition-transform duration-300" 
         />

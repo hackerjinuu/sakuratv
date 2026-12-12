@@ -1,5 +1,5 @@
 'use client';
-// Moved verbatim from app/Search/page.js.
+// Moved verbatim from app/search/page.js.
 
 const ViewToggle = ({ view, setView }) => (
   <div className="flex items-center bg-gray-800/50 rounded-lg p-1 border border-gray-600">

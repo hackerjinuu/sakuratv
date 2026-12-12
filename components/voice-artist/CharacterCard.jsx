@@ -24,7 +24,7 @@ const CharacterCard = ({ character, onClick }) => {
         <Image
           src={character.character_image}
           alt={character.character_name}
-          fill
+          fill sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
           className="object-cover transition-transform duration-500 group-hover:scale-110"
           onError={(e) => {
             e.currentTarget.src = 'https://placehold.co/200x300/1a1a1a/666666?text=Character';

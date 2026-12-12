@@ -50,12 +50,12 @@ const CommentItem = ({ comment, onCommentUpdate, currentUserId, onAuthRequired }
           {comment.userId && comment.userId.username ? (
               <Link href={`/public-profile?username=${comment.userId.username}`}>
                   <div className="w-10 h-10 rounded-full relative flex-shrink-0 overflow-hidden bg-gray-700 cursor-pointer">
-                      <Image src={comment.userId.profileImage || `https://placehold.co/100x100/18181B/FFFFFF?text=${comment.userId.username[0].toUpperCase()}`} alt="User profile" fill className="object-cover" />
+                      <Image src={comment.userId.profileImage || `https://placehold.co/100x100/18181B/FFFFFF?text=${comment.userId.username[0].toUpperCase()}`} alt="User profile" fill sizes="48px" className="object-cover" />
                   </div>
               </Link>
           ) : (
               <div className="w-10 h-10 rounded-full relative flex-shrink-0 overflow-hidden bg-gray-700">
-                  <Image src={comment.userId?.profileImage || `https://placehold.co/100x100/18181B/FFFFFF?text=${comment.userId?.username?.[0]?.toUpperCase() || 'U'}`} alt="User profile" fill className="object-cover" />
+                  <Image src={comment.userId?.profileImage || `https://placehold.co/100x100/18181B/FFFFFF?text=${comment.userId?.username?.[0]?.toUpperCase() || 'U'}`} alt="User profile" fill sizes="48px" className="object-cover" />
               </div>
           )}
           <div className="flex-1">
@@ -82,12 +82,12 @@ const CommentItem = ({ comment, onCommentUpdate, currentUserId, onAuthRequired }
                                   {reply.userId && reply.userId.username ? (
                                       <Link href={`/public-profile?username=${reply.userId.username}`}>
                                           <div className="w-8 h-8 rounded-full relative flex-shrink-0 overflow-hidden bg-gray-700 cursor-pointer">
-                                              <Image src={reply.userId.profileImage || `https://placehold.co/100x100/18181B/FFFFFF?text=${reply.userId.username[0].toUpperCase()}`} alt="User profile" fill className="object-cover" />
+                                              <Image src={reply.userId.profileImage || `https://placehold.co/100x100/18181B/FFFFFF?text=${reply.userId.username[0].toUpperCase()}`} alt="User profile" fill sizes="48px" className="object-cover" />
                                           </div>
                                       </Link>
                                   ) : (
                                       <div className="w-8 h-8 rounded-full relative flex-shrink-0 overflow-hidden bg-gray-700">
-                                          <Image src={reply.userId?.profileImage || `https://placehold.co/100x100/18181B/FFFFFF?text=${reply.userId?.username?.[0]?.toUpperCase() || 'U'}`} alt="User profile" fill className="object-cover" />
+                                          <Image src={reply.userId?.profileImage || `https://placehold.co/100x100/18181B/FFFFFF?text=${reply.userId?.username?.[0]?.toUpperCase() || 'U'}`} alt="User profile" fill sizes="48px" className="object-cover" />
                                       </div>
                                   )}
                                   <div className="flex-1">

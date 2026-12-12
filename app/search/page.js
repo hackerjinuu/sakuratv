@@ -31,7 +31,7 @@ function SearchPageContent() {
   const searchParams = useSearchParams();
   const initialSearchTerm = searchParams.get('search') || searchParams.get('q') || '';
 
-  // Links such as /Search?type=Movie or /Search?status=Currently Airing (footer)
+  // Links such as /search?type=Movie or /search?status=Currently Airing (footer)
   // open with that filter already applied.
   const [filters, dispatchFilters] = useReducer(filterReducer, {
       searchTerm: initialSearchTerm,
@@ -45,8 +45,14 @@ function SearchPageContent() {
   const [pagination, setPagination] = useState({ currentPage: 1, totalPages: 1, totalResults: 0 });
   const [sortBy, setSortBy] = useState('popularity');
   const [view, setView] = useState('grid');
-  const { toast, favorites, watchlist, toggleFavorites, toggleWatchlist } = useProfileStore();
+  const { toast, dismissToast, favorites, watchlist, toggleFavorites, toggleWatchlist } = useProfileStore();
   const debouncedSearchTerm = useDebounce(filters.searchTerm, 500);
+
+  // A new search from the header (Enter) while already on this page changes the
+  // address but not the page, so copy the new ?q= into the search box.
+  useEffect(() => {
+    dispatchFilters({ type: 'SET_SEARCH_TERM', payload: initialSearchTerm });
+  }, [initialSearchTerm]);
 
   const request = useCallback(async (url, options = {}) => {
     setLoading(true);
@@ -122,6 +128,7 @@ function SearchPageContent() {
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
+    if (filters.searchTerm.trim()) count++;
     if (filters.type !== 'All') count++;
     if (filters.status !== 'All') count++;
     if (filters.genres.length > 0) count++;
@@ -148,7 +155,7 @@ function SearchPageContent() {
         @keyframes slide-up-fade { from { opacity: 0; transform: translateY(40px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } } @media (max-width: 640px) { @keyframes slide-up-fade { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: translateY(0); } } } .animate-slide-up-fade { animation: slide-up-fade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
       `}</style>
       
-      {toast && <Toast key={toast.id} message={toast.message} type={toast.type} onDismiss={() => {}} />}
+      {toast && <Toast key={toast.id} message={toast.message} type={toast.type} onDismiss={dismissToast} />}
       <Header />
 
       {/* Mobile-only Search Bar */}

@@ -31,6 +31,11 @@ export default function AnimeNewsPage() {
 
     // New state for enhanced community features
     const [activeTab, setActiveTab] = useState('news');
+    // Footer links open a tab directly: /community?tab=reviews
+    useEffect(() => {
+        const tab = new URLSearchParams(window.location.search).get('tab');
+        if (['news', 'reviews', 'polls', 'members', 'discussions'].includes(tab)) setActiveTab(tab);
+    }, []);
     const [searchTerm, setSearchTerm] = useState('');
     const [activeFilter, setActiveFilter] = useState('all');
     const [recentReviews, setRecentReviews] = useState([]);
@@ -278,12 +283,14 @@ export default function AnimeNewsPage() {
     // an inline message and the other sections and tabs stay usable.
 
   // Tab configuration
+  // Counts only show once a tab has something in it (tabs load when opened, so
+  // a count of 0 before that was misleading).
   const tabs = [
-    { id: 'news', label: 'Latest News', icon: <Megaphone className="w-4 h-4" />, count: articles.length },
-    { id: 'reviews', label: 'Recent Reviews', icon: <Star className="w-4 h-4" />, count: recentReviews.length },
-    { id: 'polls', label: 'Community Polls', icon: <BarChart3 className="w-4 h-4" />, count: communityPolls.length },
-    { id: 'members', label: 'Featured Members', icon: <Users className="w-4 h-4" />, count: featuredMembers.length },
-    { id: 'discussions', label: 'Trending Discussions', icon: <MessageSquare className="w-4 h-4" />, count: trendingDiscussions.length }
+    { id: 'news', label: 'Latest News', icon: <Megaphone className="w-4 h-4" />, count: articles.length || undefined },
+    { id: 'reviews', label: 'Recent Reviews', icon: <Star className="w-4 h-4" />, count: recentReviews.length || undefined },
+    { id: 'polls', label: 'Community Polls', icon: <BarChart3 className="w-4 h-4" />, count: communityPolls.length || undefined },
+    { id: 'members', label: 'Featured Members', icon: <Users className="w-4 h-4" />, count: featuredMembers.length || undefined },
+    { id: 'discussions', label: 'Trending Discussions', icon: <MessageSquare className="w-4 h-4" />, count: trendingDiscussions.length || undefined }
   ];
 
   const filterOptions = [
@@ -306,7 +313,7 @@ export default function AnimeNewsPage() {
               </h1>
               {mainArticle ? (
                 <div className="relative rounded-xl overflow-hidden mb-8 shadow-2xl group h-96 border border-gray-700/50 poster-skeleton">
-                  <Image src={mainArticle.imageUrl} alt={mainArticle.title} fill style={{objectFit: 'cover'}} />
+                  <Image src={mainArticle.imageUrl} alt={mainArticle.title} fill sizes="(min-width: 1024px) 66vw, 100vw" style={{objectFit: 'cover'}} />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent"></div>
                   <div className="absolute bottom-0 left-0 p-6 md:p-8">
                     <p className="text-[#E50914] text-md font-semibold mb-2">{mainArticle.category}</p>

@@ -1,5 +1,5 @@
 'use client';
-// Moved verbatim from app/Search/page.js.
+// Moved verbatim from app/search/page.js.
 import Header from '@/components/Header';
 import { Skeleton } from './Skeleton';
 import { SkeletonCard } from './SkeletonCard';

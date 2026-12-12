@@ -8,10 +8,12 @@ import Header from '@/components/Header';
 import { ApiService } from '@/components/voice-artist/shared';
 import { PageSkeletonLoader } from '@/components/voice-artist/PageSkeletonLoader';
 import { CharacterCard } from '@/components/voice-artist/CharacterCard';
+import { usePageMeta } from '@/lib/usePageMeta';
 
 // Main Content Component
 const VoiceArtistContent = () => {
   const [voiceArtist, setVoiceArtist] = useState(null);
+  usePageMeta(voiceArtist?.name && `${voiceArtist.name} (voice actor)`, voiceArtist?.name && `Characters voiced by ${voiceArtist.name} on sakuraTV.`);
   const [characters, setCharacters] = useState([]);
   const [featuredCharacter, setFeaturedCharacter] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -138,7 +140,7 @@ const VoiceArtistContent = () => {
               <Image
                 src={voiceArtist.image_url}
                 alt={voiceArtist.name}
-                fill
+                fill sizes="192px"
                 className="object-cover"
                 onError={(e) => {
                   e.currentTarget.src = 'https://placehold.co/400x400/1a1a1a/E50914?text=VA';
@@ -187,7 +189,7 @@ const VoiceArtistContent = () => {
                 <Image
                   src={featuredCharacter.character_image}
                   alt={featuredCharacter.character_name}
-                  fill
+                  fill sizes="(min-width: 1024px) 33vw, 100vw"
                   className="object-cover group-hover:scale-110 transition-transform duration-300"
                 />
               </div>

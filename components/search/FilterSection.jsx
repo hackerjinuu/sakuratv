@@ -1,5 +1,5 @@
 'use client';
-// Moved verbatim from app/Search/page.js.
+// Moved verbatim from app/search/page.js.
 import { useState } from 'react';
 
 const FilterSection = ({ title, children, collapsible = false }) => {

@@ -14,12 +14,14 @@ import { Sidebar } from '@/components/watch/Sidebar';
 import { RecommendedSection } from '@/components/watch/RecommendedSection';
 import { MobileAnimePopup } from '@/components/watch/MobileAnimePopup';
 import { LoginPopup } from '@/components/watch/LoginPopup';
+import { usePageMeta } from '@/lib/usePageMeta';
 
 // --- Main Page Component ---
 const WatchContent = () => {
   const [animeDetails, setAnimeDetails] = useState(null);
   const [recommendedAnime, setRecommendedAnime] = useState([]);
   const [selectedEpisode, setSelectedEpisode] = useState(1);
+  usePageMeta(animeDetails && `${animeDetails.title_english || animeDetails.title} – Episode ${selectedEpisode}`, animeDetails?.background);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [autoPlay, setAutoPlay] = useState(false);
@@ -28,7 +30,6 @@ const WatchContent = () => {
   const [selectedAnimeForMobile, setSelectedAnimeForMobile] = useState(null);
   const [showLoginPopup, setShowLoginPopup] = useState(false);
   const [savedTime, setSavedTime] = useState(0);
-  const [isZokoanimeActive, setIsZokoanimeActive] = useState(false);
   const lastSavedAtRef = useRef(0);
   const latestZokoProgressRef = useRef({ currentTime: 0, duration: 0, dirty: false });
   
@@ -52,12 +53,19 @@ const WatchContent = () => {
     }
     setLoading(true); setError(null);
     try {
-      const [details, recommended] = await Promise.all([
-        ApiService.getAnimeDetails(animeId),
-        ApiService.getList('popular', 1, 18)
-      ]);
+      const details = await ApiService.getAnimeDetails(animeId);
       setAnimeDetails(details);
-      setRecommendedAnime(recommended);
+      // Recommendations come from anime that share this one's genres (the
+      // sidebar shows the first few). The Popular list only fills in when
+      // there aren't enough related titles.
+      const related = (details.relatedByGenre || []).slice(7);
+      if (related.length >= 6) {
+        setRecommendedAnime(related.slice(0, 18));
+      } else {
+        const popular = await ApiService.getList('popular', 1, 18).catch(() => []);
+        const seen = new Set([details._id, ...(details.relatedByGenre || []).map(a => a._id)]);
+        setRecommendedAnime([...related, ...popular.filter(a => !seen.has(a._id))].slice(0, 18));
+      }
       const epParam = searchParams.get('ep');
       const initialEpisode = (epParam && details.episodes_list?.find(e => e.episode_number == epParam)) ? parseInt(epParam, 10) : details.episodes_list?.[0]?.episode_number || 1;
       setSelectedEpisode(initialEpisode);
@@ -73,9 +81,8 @@ const WatchContent = () => {
 
   // --- Watch history & watch time ---
   // Opening an episode adds it to Watch History and fetches the saved position.
-  // Zokoanime reports real playback timestamps via postMessage (`watching-log` /
-  // `time` / `pause` / `ended`). For non-Zokoanime embeds with a stored
-  // `video_url`, fall back to tracking visible time on the page.
+  // Only player events establish playback. Opening a silent embed records
+  // history without advancing the saved position or awarding watch time.
   useEffect(() => {
     setSavedTime(0);
     lastSavedAtRef.current = 0;
@@ -84,50 +91,21 @@ const WatchContent = () => {
     let cancelled = false;
     ApiService.recordHistory(animeId, selectedEpisode);
 
-    const episode = animeDetails.episodes_list?.find(e => e.episode_number === selectedEpisode);
-    const fallbackDuration = episode?.duration_seconds || (animeDetails.duration_min ? animeDetails.duration_min * 60 : 0);
-
-    let watched = 0;           // seconds, resumes from the saved position
-    let last = Date.now();
-    let dirty = false;
-    let visible = document.visibilityState === 'visible'; // state since `last`
-    const tick = () => {
-      const now = Date.now();
-      if (visible) { watched += (now - last) / 1000; dirty = true; }
-      last = now;
-    };
-    const onVisibility = () => { tick(); visible = document.visibilityState === 'visible'; };
-    const saveFallback = () => {
-      if (!episode?.video_url || isZokoanimeActive) return;
-      tick();
-      if (!dirty) return;
-      dirty = false;
-      const position = fallbackDuration ? Math.min(Math.floor(watched), fallbackDuration) : Math.floor(watched);
-      ApiService.saveProgress(animeId, selectedEpisode, position, fallbackDuration);
-    };
-
     ApiService.getProgress(animeId, selectedEpisode).then(p => {
-      if (!cancelled && p?.currentTime) {
-        watched = p.currentTime;
+      if (!cancelled && !lastSavedAtRef.current && p?.currentTime) {
         setSavedTime(p.currentTime);
       }
     });
 
-    const interval = episode?.video_url ? setInterval(saveFallback, 60_000) : null;
-    if (episode?.video_url) document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
-      if (interval) clearInterval(interval);
-      if (episode?.video_url) document.removeEventListener('visibilitychange', onVisibility);
       if (latestZokoProgressRef.current.dirty) {
         const { currentTime, duration } = latestZokoProgressRef.current;
         latestZokoProgressRef.current.dirty = false;
         ApiService.saveProgress(animeId, selectedEpisode, Math.floor(currentTime), Math.floor(duration || fallbackDuration));
-      } else {
-        saveFallback(); // final save when switching episode or leaving
       }
     };
-  }, [isLoggedIn, animeId, selectedEpisode, animeDetails, isZokoanimeActive]);
+  }, [isLoggedIn, animeId, selectedEpisode, animeDetails]);
 
   const handleWatchProgress = useCallback((currentTime, duration, immediate = false) => {
     if (!isLoggedIn || !animeId || !selectedEpisode || !Number.isFinite(currentTime)) return;
@@ -198,19 +176,7 @@ const WatchContent = () => {
     return { handlePrevEpisode: prev, handleNextEpisode: next };
   }, [animeDetails, selectedEpisode, handleEpisodeSelect]);
 
-  useEffect(() => {
-    let nextEpisodeTimeout;
-    if (!isZokoanimeActive && autoNext && handleNextEpisode && animeDetails?.duration) {
-      const durationMinutes = parseInt(animeDetails.duration, 10);
-      if (!isNaN(durationMinutes)) {
-        // Trigger next episode slightly before the current one ends
-        const durationMilliseconds = (durationMinutes * 60 - 10) * 1000;
-        nextEpisodeTimeout = setTimeout(() => handleNextEpisode(), durationMilliseconds);
-      }
-    }
-    return () => { if (nextEpisodeTimeout) clearTimeout(nextEpisodeTimeout); };
-  }, [isZokoanimeActive, autoNext, handleNextEpisode, animeDetails?.duration, selectedEpisode]);
-
+  // Auto-next is handled by the player’s ended event.
   if (loading) return (<div className="min-h-screen bg-[#0B0B0B] text-gray-300"><Header /><PageSkeletonLoader /></div>);
   if (error) return (<div className="min-h-screen bg-[#0B0B0B] text-gray-300"><Header /><div className="container mx-auto px-4 py-8"><ErrorComponent message={error} onRetry={fetchData} /></div></div>);
   if (!animeDetails) return (<div className="min-h-screen bg-[#0B0B0B] text-gray-300"><Header /><div className="container mx-auto px-4 py-8"><ErrorComponent message="Anime not found." onRetry={() => router.push('/')} /></div></div>);
@@ -251,7 +217,6 @@ const WatchContent = () => {
                 initialTime={savedTime}
                 onWatchProgress={handleWatchProgress}
                 onEpisodeComplete={handleEpisodeComplete}
-                onPlayerModeChange={setIsZokoanimeActive}
               />
               <CommentsSection animeId={animeDetails?._id} episodeNumber={selectedEpisode} onAuthRequired={() => setShowLoginPopup(true)} />
               <CharactersSection animeId={animeDetails?._id} animeTitle={animeDetails?.title_english || animeDetails?.title} />

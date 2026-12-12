@@ -1,5 +1,5 @@
 'use client';
-// Moved verbatim from app/Search/page.js.
+// Moved verbatim from app/search/page.js.
 
 const LoadingSpinner = ({ size = 'md' }) => {
   const sizeClasses = { sm: 'w-4 h-4', md: 'w-8 h-8', lg: 'w-12 h-12' };

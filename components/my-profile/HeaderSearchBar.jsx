@@ -7,6 +7,7 @@ import { Search } from 'lucide-react';
 import { apiService, useAuth, useClickOutside, useDebounce } from './shared';
 import { StarIcon } from './StarIcon';
 import { SkeletonSearchRows } from '@/components/Skeletons';
+import { formatScore } from '@/lib/utils';
 
 const HeaderSearchBar = ({ onResultClick }) => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -59,14 +60,14 @@ const HeaderSearchBar = ({ onResultClick }) => {
     e.preventDefault();
     if (searchTerm.trim()) {
       setShowResults(false);
-      router.push(`/Search?search=${encodeURIComponent(searchTerm.trim())}`);
+      router.push(`/search?search=${encodeURIComponent(searchTerm.trim())}`);
     }
   };
 
   const handleViewAllResults = () => {
     if (searchTerm.trim()) {
       setShowResults(false);
-      router.push(`/Search?search=${encodeURIComponent(searchTerm.trim())}`);
+      router.push(`/search?search=${encodeURIComponent(searchTerm.trim())}`);
     }
   };
 
@@ -122,7 +123,7 @@ const HeaderSearchBar = ({ onResultClick }) => {
                             <span>•</span>
                             <div className="flex items-center gap-1">
                               <StarIcon className="w-3 h-3 text-yellow-500" />
-                              <span className="text-yellow-500">{anime.score}</span>
+                              <span className="text-yellow-500">{formatScore(anime.score)}</span>
                             </div>
                           </>
                         )}

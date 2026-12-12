@@ -100,11 +100,11 @@ const CharactersSection = React.memo(({ animeId, animeTitle }) => {
                         <div className="flex flex-col items-center text-center gap-3">
                             <div className="relative">
                                 {character.image_url ? (
-                                    <div className="w-24 h-24 rounded-full overflow-hidden border-3 border-gray-600 group-hover:border-[#E50914] transition-all duration-300 shadow-xl group-hover:shadow-red-500/30 ring-2 ring-gray-800 group-hover:ring-[#E50914]/30">
+                                    <div className="relative w-24 h-24 rounded-full overflow-hidden border-3 border-gray-600 group-hover:border-[#E50914] transition-all duration-300 shadow-xl group-hover:shadow-red-500/30 ring-2 ring-gray-800 group-hover:ring-[#E50914]/30">
                                         <Image
                                             src={character.image_url}
                                             alt={character.name}
-                                            fill
+                                            fill sizes="96px"
                                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                                             onError={(e) => { e.currentTarget.src = 'https://placehold.co/96x96/1a1a1a/666666?text=No+Image'; }}
                                         />

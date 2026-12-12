@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Play } from 'lucide-react';
 import { StarIcon } from './StarIcon';
 import { AnimeHoverPopup } from './AnimeHoverPopup';
+import { formatScore } from '@/lib/utils';
 
 const AnimeCard = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
   const [isHovered, setIsHovered] = useState(false);
@@ -53,9 +54,9 @@ const AnimeCard = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWa
         <div className="p-4 flex flex-col flex-1">
           <div className='flex-grow'>
             <h3 className="font-bold text-white text-base leading-tight mb-2 line-clamp-2 group-hover:text-[#E50914] transition-colors">{title_english || title || 'Unknown Title'}</h3>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
               <div className="flex items-center gap-2 text-sm text-gray-400"><span className="px-2 py-1 bg-gray-700/50 rounded text-xs">{type || 'Unknown'}</span><span>{aired_from_year || 'N/A'}</span></div>
-              {score && (<div className="flex items-center gap-1"><StarIcon className="w-4 h-4 text-yellow-500" /><span className="text-yellow-500 font-semibold text-sm">{score}</span></div>)}
+              <div className="flex items-center gap-1 shrink-0"><StarIcon className="w-4 h-4 text-yellow-500" /><span className="text-yellow-500 font-semibold text-sm">{formatScore(score)}</span></div>
             </div>
           </div>
           {Array.isArray(genre) && genre.length > 0 && (<div className="flex flex-wrap gap-1 mb-2">{genre.slice(0, 3).map((g, idx) => (<span key={idx} className="px-2 py-1 bg-gray-700/30 text-gray-300 text-xs rounded truncate">{g}</span>))}{genre.length > 3 && (<span className="px-2 py-1 bg-gray-700/30 text-gray-400 text-xs rounded">+{genre.length - 3}</span>)}</div>)}

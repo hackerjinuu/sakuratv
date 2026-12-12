@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Heart, Bookmark, Play, Star, X } from 'lucide-react';
 import { ApiService, useClickOutside } from './shared';
 import { Skeleton } from './Skeleton';
+import { formatScore } from '@/lib/utils';
 
 const MobileAnimePopup = ({ anime: initialAnime, onClose, onWatchNow, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
     const popupRef = useRef(null);
@@ -46,7 +47,7 @@ const MobileAnimePopup = ({ anime: initialAnime, onClose, onWatchNow, isWatchlis
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
             <div ref={popupRef} className="w-full max-w-full sm:max-w-md bg-gradient-to-br from-[#1c1c1f] to-[#121212] border-t-2 sm:border-2 border-[#E50914]/50 rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[90vh] flex flex-col animate-slide-up-fade">
                 <div className="relative h-48 sm:h-64 rounded-t-2xl overflow-hidden flex-shrink-0">
-                    <Image src={anime.image_url || 'https://placehold.co/400x256'} alt={anime.title_english || anime.title} fill className="w-full h-full object-cover" />
+                    <Image src={anime.image_url || 'https://placehold.co/400x256'} alt={anime.title_english || anime.title} fill sizes="100vw" className="w-full h-full object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#18181B] via-[#18181B]/70 to-transparent" />
                     <button onClick={onClose} className="absolute top-4 right-4 bg-black/60 p-2 rounded-full text-white z-10"><X className="w-5 h-5" /></button>
                     <div className="absolute bottom-0 left-0 p-4 w-full"><h3 className="font-bold text-xl sm:text-2xl text-white line-clamp-2">{anime.title_english || anime.title}</h3></div>
@@ -55,7 +56,7 @@ const MobileAnimePopup = ({ anime: initialAnime, onClose, onWatchNow, isWatchlis
                     {isLoading ? <Skeleton className="w-full h-24" /> : (
                         <>
                             <div className="flex items-center gap-2 text-sm text-gray-400 mb-4 flex-wrap">
-                                {anime.score && <div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-4 h-4 fill-current" /><span>{anime.score}</span></div>}
+                                {anime.score && <div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-4 h-4 fill-current" /><span>{formatScore(anime.score)}</span></div>}
                                 <span className="bg-gray-700/50 px-2 py-0.5 rounded text-gray-300">{anime.type}</span><span>{anime.episodes || '?'} Ep</span>
                             </div>
                             {Array.isArray(anime.genre) && anime.genre.length > 0 && (<div className="flex flex-wrap gap-2 mb-4">{anime.genre.map(g => (<span key={g} className="text-xs bg-gray-700/50 px-2.5 py-1 rounded-full">{g}</span>))}</div>)}

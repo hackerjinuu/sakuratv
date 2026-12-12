@@ -5,6 +5,7 @@ import { Star } from 'lucide-react';
 import { useProfileStore } from '@/lib/profileStore';
 import { ApiService } from './shared';
 import { SkeletonLoader } from './SkeletonLoader';
+import { formatScore } from '@/lib/utils';
 
 const VotingSection = ({ animeDetails, onAuthRequired }) => {
     const [voteData, setVoteData] = useState({ bad: 0, good: 0, excellent: 0, total: 0 });
@@ -53,9 +54,16 @@ const VotingSection = ({ animeDetails, onAuthRequired }) => {
 
     return (
         <div className="bg-[#18181B] border border-gray-800 rounded-lg p-4">
-            <div className="flex items-center justify-between mb-3">
-                <span className="text-xl font-bold text-yellow-400 flex items-center gap-1"><Star className="w-6 h-6 fill-current" />{animeDetails.score || 'N/A'}</span>
-                <span className="text-sm text-gray-400">{voteData.total} votes</span>
+            {/* The score is AniList's rating; the votes are SakuraTV members' reactions. */}
+            <div className="flex items-start justify-between gap-3 mb-3">
+                <div>
+                    <span className="text-xl font-bold text-yellow-400 flex items-center gap-1"><Star className="w-6 h-6 fill-current" />{formatScore(animeDetails.score)}</span>
+                    <span className="text-xs text-gray-400">AniList score</span>
+                </div>
+                <div className="text-right">
+                    <span className="block text-sm text-gray-200 font-semibold">{voteData.total} {voteData.total === 1 ? 'vote' : 'votes'}</span>
+                    <span className="text-xs text-gray-400">from SakuraTV members</span>
+                </div>
             </div>
             <p className="text-sm text-gray-400 mb-3">What do you think about this anime?</p>
             <div className="flex justify-between gap-2">

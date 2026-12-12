@@ -1,5 +1,5 @@
 'use client';
-// Moved verbatim from app/Search/page.js.
+// Moved verbatim from app/search/page.js.
 import { useRef } from 'react';
 import { Search, X } from 'lucide-react';
 import { useClickOutside } from './shared';

@@ -11,7 +11,7 @@ const Breadcrumbs = React.memo(({ animeDetails }) => (
           <span className="mx-2">/</span>
         </li>
         <li className="flex items-center">
-          <Link href="/Search" className="hover:text-[#E50914] capitalize">{animeDetails.type || 'Anime'}</Link>
+          <Link href="/search" className="hover:text-[#E50914] capitalize">{animeDetails.type || 'Anime'}</Link>
            <span className="mx-2">/</span>
         </li>
         <li className="flex items-center">

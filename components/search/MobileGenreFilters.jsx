@@ -1,5 +1,5 @@
 'use client';
-// Moved verbatim from app/Search/page.js.
+// Moved verbatim from app/search/page.js.
 import { FilterSection } from './FilterSection';
 import { GenreTag } from './GenreTag';
 import { SkeletonTags } from '@/components/Skeletons';

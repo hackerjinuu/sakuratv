@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import { Star, Bookmark, Heart, MoreHorizontal } from 'lucide-react';
 import { VotingSection } from './VotingSection';
+import { formatScore } from '@/lib/utils';
 
 const Sidebar = React.memo(({ animeDetails, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite, onAnimeClick, onAuthRequired }) => {
     const [isExpanded, setIsExpanded] = useState(false);
@@ -46,7 +47,7 @@ const Sidebar = React.memo(({ animeDetails, isWatchlisted, isFavorited, onToggle
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4 text-sm text-gray-300">
                       {animeDetails.score && (
                           <div className="flex items-center gap-1.5 font-semibold text-yellow-400">
-                          <Star className="w-5 h-5 fill-current" /><span>{animeDetails.score}</span>
+                          <Star className="w-5 h-5 fill-current" /><span>{formatScore(animeDetails.score)}</span>
                           </div>
                       )}
                       {animeDetails.rating && <span className="bg-gray-700/80 px-2.5 py-1 rounded-full">{animeDetails.rating}</span>}

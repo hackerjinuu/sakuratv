@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useProfileStore } from '@/lib/profileStore';
 import Header from '@/components/Header';
@@ -11,6 +11,10 @@ import { TicketStatusModal } from '@/components/help/TicketStatusModal';
 export default function HelpPage() {
     const [openFaq, setOpenFaq] = useState(null);
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+    // "Contact Us" / "Send Feedback" links (/help?ticket=new) open the ticket form.
+    useEffect(() => {
+        if (new URLSearchParams(window.location.search).get('ticket') === 'new') setIsTicketModalOpen(true);
+    }, []);
     const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
     const { isLoggedIn } = useProfileStore();
 
@@ -55,7 +59,7 @@ export default function HelpPage() {
                         </p>
                     </div>
 
-                    <div className="max-w-4xl mx-auto mt-16">
+                    <div id="faq" className="max-w-4xl mx-auto mt-16 scroll-mt-24">
                         {Object.keys(faqData).map((category, index) => (
                             <div key={index} className="mb-12">
                                 <h2 className="text-2xl font-semibold text-white border-l-4 border-[#E50914] pl-4 mb-6">
@@ -76,7 +80,7 @@ export default function HelpPage() {
                         ))}
                     </div>
 
-                    <div className="text-center mt-20 p-8 bg-[#18181B] border border-gray-800 rounded-lg max-w-4xl mx-auto shadow-lg shadow-black/20">
+                    <div id="contact" className="text-center mt-20 p-8 bg-[#18181B] border border-gray-800 rounded-lg max-w-4xl mx-auto shadow-lg shadow-black/20 scroll-mt-24">
                         <h2 className="text-2xl font-bold text-white">Need further assistance?</h2>
                         <p className="mt-2 text-gray-400">
                             Our support team is ready to help. Raise a new ticket or check the status of your existing ones.

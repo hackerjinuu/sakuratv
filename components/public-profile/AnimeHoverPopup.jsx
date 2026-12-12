@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Heart, Bookmark, Play, Star } from 'lucide-react';
 import { ApiService } from './shared';
 import { Skeleton } from './Skeleton';
+import { formatScore } from '@/lib/utils';
 
 const AnimeHoverPopup = ({ anime: initialAnime, onAnimeClick, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
     const [details, setDetails] = useState(null);
@@ -40,7 +41,7 @@ const AnimeHoverPopup = ({ anime: initialAnime, onAnimeClick, isWatchlisted, isF
             <div>
                 <h3 className="font-bold text-lg line-clamp-2 mb-2">{anime.title_english || anime.title}</h3>
                 <div className="flex items-center gap-2 text-xs text-gray-400 mb-3 flex-wrap">
-                    {anime.score && (<div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-3.5 h-3.5 fill-current" /><span>{anime.score}</span></div>)}
+                    {anime.score && (<div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-3.5 h-3.5 fill-current" /><span>{formatScore(anime.score)}</span></div>)}
                     {anime.score && <span className="text-gray-600">•</span>}
                     <span>{anime.type}</span>
                     <span className="text-gray-600">•</span>

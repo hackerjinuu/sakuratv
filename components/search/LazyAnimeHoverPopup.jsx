@@ -1,5 +1,5 @@
 'use client';
-// Moved verbatim from app/Search/page.js.
+// Moved verbatim from app/search/page.js.
 import dynamic from 'next/dynamic';
 import { AnimeHoverPopup } from './AnimeHoverPopup';
 import { Skeleton } from './Skeleton';

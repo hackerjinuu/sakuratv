@@ -1,6 +1,7 @@
 "use client";
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { apiRequest } from '@/lib/profileStore';
 
 // Icon components for Mail, Twitter, and Instagram
 const Mail = ({ className }) => (
@@ -21,28 +22,25 @@ export default function App() {
   const [subscribed, setSubscribed] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // --- FORM HANDLING ---
-  const handleSubscribe = (e) => {
-    e.preventDefault(); // Prevent form from reloading the page
-    
-    // Basic email validation
-    if (!email || !/\S+@\S+\.\S+/.test(email)) {
-        setErrorMessage('Please enter a valid email address.');
-        // Hide error message after 3 seconds
-        setTimeout(() => setErrorMessage(''), 3000);
-        return;
-    }
-    
-    // On successful submission
-    console.log(`Email submitted: ${email}`);
-    setSubscribed(true);
+  const [submitting, setSubmitting] = useState(false);
+  const handleSubscribe = async (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    setSubscribed(false);
     setErrorMessage('');
-    setEmail(''); // Clear the input field
-    
-    // Hide the success message after 5 seconds
-    setTimeout(() => {
-        setSubscribed(false);
-    }, 5000);
+    setSubmitting(true);
+    try {
+      const result = await apiRequest('/launch-notifications', {
+        method: 'POST', body: JSON.stringify({ email: email.trim() }),
+      });
+      if (result?.success !== true) throw new Error();
+      setSubscribed(true);
+      setEmail('');
+    } catch {
+      setErrorMessage('Could not save your request. Check the email address and try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   // --- RENDER ---
@@ -76,21 +74,22 @@ export default function App() {
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    required maxLength={254} disabled={submitting}
+                    onChange={(e) => { setSubscribed(false); setErrorMessage(''); setEmail(e.target.value); }}
                     placeholder="your-email@example.com"
                     className="w-full pl-10 pr-4 py-3 rounded-md bg-gray-900 border border-gray-700 focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-all"
                     aria-label="Email for notification"
                   />
               </div>
               <button
-                type="submit"
+                type="submit" disabled={submitting}
                 className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-semibold py-3 px-6 rounded-md transition-all duration-300 transform hover:scale-105 shadow-lg shadow-red-500/20"
               >
-                Notify Me
+                {submitting ? 'Saving…' : 'Notify Me'}
               </button>
             </form>
-            {errorMessage && <p className="text-red-400 mt-2 text-sm">{errorMessage}</p>}
-            {subscribed && <p className="text-green-400 mt-2 text-sm">Thank you! We&apos;ll notify you at launch.</p>}
+            {errorMessage && <p role="alert" className="text-red-400 mt-2 text-sm">{errorMessage}</p>}
+            {subscribed && <p role="status" className="text-green-400 mt-2 text-sm">Your launch notification request has been saved.</p>}
         </div>
 
         {/* Social Media Links & Back Button */}

@@ -1,5 +1,5 @@
 'use client';
-// Moved verbatim from app/Search/page.js.
+// Moved verbatim from app/search/page.js.
 
 const Pagination = ({ currentPage, totalPages, onPageChange, totalResults }) => {
   const getVisiblePages = () => {

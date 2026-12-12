@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useProfileStore } from '@/lib/profileStore';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Play, Star, Clock, Eye, ChevronRight, ChevronLeft, TrendingUp, Bookmark, Heart } from 'lucide-react';
@@ -15,6 +16,7 @@ import { LazyAnimeCard } from '@/components/home/LazyAnimeCard';
 import { LoadingSpinner } from '@/components/home/LoadingSpinner';
 import { MobileAnimePopup } from '@/components/home/MobileAnimePopup';
 import { SkeletonGrid } from '@/components/Skeletons';
+import { formatScore } from '@/lib/utils';
 
 // Main HomePage Component
 const HomePage = () => {
@@ -29,11 +31,18 @@ const HomePage = () => {
   const [showPopup, setShowPopup] = useState(false);
   const [dontShowPopupAgain, setDontShowPopupAgain] = useState(false);
   const [currentSlide, setCurrentSlide] = useState(0);
+  // The slider stops while the mouse is over it or a button in it has focus,
+  // so a click always goes to the slide the viewer is looking at.
+  const [heroPaused, setHeroPaused] = useState(false);
   const [selectedAnimeForMobile, setSelectedAnimeForMobile] = useState(null);
 
-  const [watchlist, setWatchlist] = useState(new Set());
-  const [favorites, setFavorites] = useState(new Set());
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const isAuthenticated = useProfileStore(state => state.isLoggedIn);
+  const saved = useProfileStore(state => state.watchlist);
+  const liked = useProfileStore(state => state.favorites);
+  const watchlist = useMemo(() => new Set(saved.map(item => item._id)), [saved]);
+  const favorites = useMemo(() => new Set(liked.map(item => item._id)), [liked]);
+  const toggleWatchlist = useProfileStore(state => state.toggleWatchlist);
+  const toggleFavorites = useProfileStore(state => state.toggleFavorites);
   const [toast, setToast] = useState(null);
 
   const showToast = (message, type = 'info', onRetry = null) => {
@@ -64,76 +73,26 @@ const HomePage = () => {
     }
   };
 
-  // --- IMPROVEMENT: Optimistic updates for Watchlist ---
-  const handleToggleWatchlist = useCallback(async (animeId) => {
-    if (!isAuthenticated) {
-      showToast("Please log in to use the watchlist.", "error");
-      return;
-    }
-    if (!animeId) return;
-
-    const originalWatchlist = new Set(watchlist);
-    const newWatchlist = new Set(watchlist);
-    const isInWatchlist = originalWatchlist.has(animeId);
-
-    // Optimistically update UI
-    if (isInWatchlist) {
-      newWatchlist.delete(animeId);
-    } else {
-      newWatchlist.add(animeId);
-    }
-    setWatchlist(newWatchlist);
-
+  // Use the same cookie-session state as the login dialog and the other pages.
+  const handleToggleWatchlist = useCallback(async (id) => {
+    if (!isAuthenticated) return showToast('Please log in to use the watchlist.', 'error');
     try {
-      if (isInWatchlist) {
-        await ApiService.removeFromWatchlist(animeId);
-        showToast("Removed from watchlist.", "success");
-      } else {
-        await ApiService.addToWatchlist(animeId);
-        showToast("Added to watchlist!", "success");
-      }
-    } catch (error) {
-      showToast("Failed to update watchlist.", "error", () => handleToggleWatchlist(animeId));
-      // Rollback on error
-      setWatchlist(originalWatchlist);
+      await toggleWatchlist(id);
+      showToast(watchlist.has(id) ? 'Removed from watchlist.' : 'Added to watchlist!', 'success');
+    } catch {
+      showToast('Failed to update watchlist.', 'error', () => handleToggleWatchlist(id));
     }
-  }, [isAuthenticated, watchlist]);
+  }, [isAuthenticated, toggleWatchlist, watchlist]);
 
-  // --- IMPROVEMENT: Optimistic updates for Favorites ---
-  const handleToggleFavorite = useCallback(async (animeId) => {
-    if (!isAuthenticated) {
-      showToast("Please log in to add favorites.", "error");
-      return;
-    }
-    if (!animeId) return;
-
-    const originalFavorites = new Set(favorites);
-    const newFavorites = new Set(favorites);
-    const isFavorited = originalFavorites.has(animeId);
-
-    // Optimistically update UI
-    if (isFavorited) {
-        newFavorites.delete(animeId);
-    } else {
-        newFavorites.add(animeId);
-    }
-    setFavorites(newFavorites);
-
+  const handleToggleFavorite = useCallback(async (id) => {
+    if (!isAuthenticated) return showToast('Please log in to add favorites.', 'error');
     try {
-      if (isFavorited) {
-        await ApiService.removeFromFavorites(animeId);
-        showToast("Removed from favorites.", "success");
-      } else {
-        await ApiService.addToFavorites(animeId);
-        showToast("Added to favorites!", "success");
-      }
-    } catch (error) {
-      showToast("Failed to update favorites.", "error", () => handleToggleFavorite(animeId));
-      // Rollback on error
-      setFavorites(originalFavorites);
+      await toggleFavorites(id);
+      showToast(favorites.has(id) ? 'Removed from favorites.' : 'Added to favorites!', 'success');
+    } catch {
+      showToast('Failed to update favorites.', 'error', () => handleToggleFavorite(id));
     }
-  }, [isAuthenticated, favorites]);
-
+  }, [isAuthenticated, toggleFavorites, favorites]);
 
   const fetchInitialData = useCallback(async () => {
       setLoading(true);
@@ -147,15 +106,6 @@ const HomePage = () => {
             topRated: dashboardData.topRated || [],
             popular: dashboardData.popular || []
         });
-
-        if (dashboardData.watchlist) {
-            setIsAuthenticated(true);
-            setWatchlist(new Set(dashboardData.watchlist));
-        }
-        if (dashboardData.favorites) {
-            setIsAuthenticated(true);
-            setFavorites(new Set(dashboardData.favorites));
-        }
 
       } catch (err) {
         setError('Failed to load initial anime data. Please try again later.');
@@ -184,13 +134,14 @@ const HomePage = () => {
 
   // --- IMPROVEMENT: Slider interval cleanup ---
   useEffect(() => {
-    if (animeData.trending.length <= 1) return;
+    if (animeData.trending.length <= 1 || heroPaused) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
     const interval = setInterval(() => {
       setCurrentSlide(prev => (prev + 1) % Math.min(animeData.trending.length, 4));
-    }, 5000);
+    }, 6000);
     return () => clearInterval(interval);
-  }, [animeData.trending.length]);
+  }, [animeData.trending.length, heroPaused]);
 
 
   const fetchAnimeForTab = useCallback(async (tab, page) => {
@@ -291,22 +242,29 @@ const HomePage = () => {
       {showPopup && <WelcomePopup onClose={handleClosePopup} onDontShowAgain={setDontShowPopupAgain} />}
 
       <Header />
+      <h1 className="sr-only">sakuraTV: trending, latest and top rated anime</h1>
 
       {trendingAnimeForSlider.length > 0 && (
-        <section className="relative h-[60vh] md:h-[500px] overflow-hidden bg-[#0B0B0B]">
+        <section
+          className="relative h-[60vh] md:h-[500px] overflow-hidden bg-[#0B0B0B]"
+          aria-roledescription="carousel"
+          aria-label="Trending anime"
+          onMouseEnter={() => setHeroPaused(true)}
+          onMouseLeave={() => setHeroPaused(false)}
+          onFocus={() => setHeroPaused(true)}
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHeroPaused(false); }}
+        >
           {/* Permanent background image */}
           <Image
-  src="/Jujutsu kaisen.jpeg"
-  alt="Jujutsu Kaisen background"
-  width={1170}
-  height={200}
-  objectFit="cover"
-  className="object-center"
-  style={{ transform: 'rotate(270deg) translate(1000px, 150px)' }}  // Rotate 270 degrees and move 50px right, 100px down
-  quality={75}
-  priority
-/>
-
+            src="/jujutsu-kaisen.jpeg"
+            alt="Jujutsu Kaisen background"
+            width={1170}
+            height={200}
+            className="object-center"
+            style={{ objectFit: 'cover', transform: 'rotate(270deg) translate(1000px, 150px)' }} // Rotate 270 degrees and move 50px right, 100px down
+            quality={75}
+            priority
+          />
 
           {/* Overlay for readability */}
           <div className="absolute inset-0 bg-black/10 bg-gradient-to-t from-[#e29595] via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#0B0B0B] lg:via-[#0B0B0B]/80 lg:to-transparent" />
@@ -315,25 +273,26 @@ const HomePage = () => {
             const isWatchlisted = watchlist.has(anime._id);
             const isFavorited = favorites.has(anime._id);
             return (
-              <div key={anime._id} className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${currentSlide === index ? 'opacity-100 z-20' : 'opacity-0 z-10'}`}>
+              <div key={anime._id} className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${currentSlide === index ? 'opacity-100 z-20' : 'opacity-0 z-10 pointer-events-none'}`} aria-hidden={currentSlide !== index} inert={currentSlide !== index ? true : undefined}>
                 <div className="relative h-full w-full">
-                  <div className="absolute inset-0 lg:hidden">
-                    <Image src={anime.image_url} alt={anime.title_english || anime.title || 'Featured Anime Background'} layout="fill" objectFit="cover" className="object-center" quality={75} priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
+                  {/* Phones and tablets: the slide's poster behind the text. Wide screens show the Jujutsu Kaisen background. */}
+                  <div className="absolute inset-0 lg:hidden" aria-hidden="true">
+                    <Image src={anime.image_url} alt="" fill sizes="(max-width: 1023px) 100vw, 0px" className="object-cover object-center" priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
                     <div className="absolute inset-0 bg-black/60 bg-gradient-to-t from-[#0B0B0B] to-transparent"></div>
                   </div>
                    {/* Dyanmic Poster */}
                   <div className= "absolute right-40 top-1/2 -translate-y-1/2 hidden h-[90%] w-2/9 lg:flex items-center justify-center">
                     <div className="relative h-[80%] aspect-[2/3] shadow-2xl rounded-2xl overflow-hidden poster-skeleton">
-                      <Image src={anime.image_url} alt={anime.title_english || anime.title || 'Featured Anime'} layout="fill" objectFit="cover" className="rounded-2xl" quality={100} priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
+                      <Image src={anime.image_url} alt={anime.title_english || anime.title || 'Featured Anime'} fill sizes="(min-width: 1024px) 300px, 0px" className="rounded-2xl object-cover" priority={index === 0} loading={index === 0 ? 'eager' : 'lazy'} />
                     </div>
                   </div>
                   <div className="relative z-30 flex items-center h-full">
                     <div className="container mx-auto px-4 sm:px-6 lg:px-8 w-full">
                       <div className="max-w-md md:max-w-2xl md:ml-12 lg:ml-20">
-                        <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold mb-3 text-white">{anime.title_english || anime.title || 'Unknown Title'}</h1>
-                        <p className="text-gray-300 mb-4 leading-relaxed line-clamp-2 sm:line-clamp-3 text-sm">{anime.background || 'No description available.'}</p>
+                        <h2 className="text-2xl sm:text-4xl lg:text-5xl font-bold mb-3 text-white leading-tight line-clamp-2 h-[2.5em]" title={anime.title_english || anime.title || undefined}>{anime.title_english || anime.title || 'Unknown Title'}</h2>
+                        <p className="text-gray-300 mb-4 leading-relaxed line-clamp-2 sm:line-clamp-3 text-sm overflow-hidden h-[calc(1.625em*2)] sm:h-[calc(1.625em*3)]">{anime.background || 'No description available.'}</p>
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5">
-                          <div className="flex items-center gap-2 text-sm text-gray-300"><StarIcon className="w-4 h-4 text-yellow-400" /><span>{anime.score || 'N/A'}</span></div>
+                          <div className="flex items-center gap-2 text-sm text-gray-300"><StarIcon className="w-4 h-4 text-yellow-400" /><span>{formatScore(anime.score)}</span></div>
                           <span className="text-gray-400 hidden sm:inline">•</span>
                           <span className="text-sm text-gray-300">{anime.aired_from_year || 'N/A'}</span>
                           <span className="text-gray-400 hidden sm:inline">•</span>
@@ -387,7 +346,7 @@ const HomePage = () => {
                   <div className="text-center mt-12"><button onClick={loadMoreAnime} className="px-8 py-3 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium disabled:bg-gray-500" disabled={loading}>{loading ? 'Loading...' : 'See More'}</button></div>
                 )}
                 {!hasMore[activeTab] && !loading && (
-                  <div className="text-center mt-12 py-8 bg-[#18181B] rounded-xl border border-gray-700/50"><p className="text-gray-500">You&apos;ve reached the end!</p><button onClick={() => router.push('/Search')} className="mt-4 px-6 py-2 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium">Browse More Anime</button></div>
+                  <div className="text-center mt-12 py-8 bg-[#18181B] rounded-xl border border-gray-700/50"><p className="text-gray-500">You&apos;ve reached the end!</p><button onClick={() => router.push('/search')} className="mt-4 px-6 py-2 bg-[#E50914] hover:bg-red-700 text-white rounded-lg transition-colors font-medium">Browse More Anime</button></div>
                 )}
               </>
             ) : ( <NotFoundComponent title="No Anime Found" message="No anime found for this category." actionText="Try Again" onAction={() => fetchAnimeForTab(activeTab, 1)} /> )}

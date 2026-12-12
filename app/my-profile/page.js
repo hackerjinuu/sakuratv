@@ -181,6 +181,16 @@ export default function MyProfilePage() {
         window.location.href = '/';
     }, []);
 
+    // The target section only exists once the async profile has rendered.
+    const ready = !!profile && !isLoading;
+    useEffect(() => {
+        if (!ready) return;
+        const id = window.location.hash.slice(1);
+        if (['watchlist', 'favorites', 'recently-watched'].includes(id)) {
+            document.getElementById(id)?.scrollIntoView({ behavior: 'instant' });
+        }
+    }, [ready]);
+
     const handleNavClick = (id, href) => {
         if (href) {
             router.push(href);

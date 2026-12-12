@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SakuraTV · Motion study</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --canvas:#0b0b0b; --surface:#18181b; --muted:#b5b5bf; --line:#343439;
+    --red:#e50914; --accent:#ff5964; --out:cubic-bezier(.2,0,0,1);
+    --slow:cubic-bezier(.4,.14,.3,1);
+    --press:120ms; --card:240ms; --panel:360ms; --scene:600ms;
+  }
+  * {box-sizing:border-box}
+  body {margin:0; background:var(--canvas); color:#fff; font:16px/1.5 system-ui,sans-serif}
+  main {max-width:1280px; margin:auto; padding:0 clamp(16px,4vw,56px) 32px}
+  header,.row,.controls,.actions,.switch,.logo,.steps {display:flex; align-items:center}
+  header,.row,.controls {justify-content:space-between; gap:16px}
+  header {padding:24px 0}
+  .logo {font-size:23px; font-weight:750; letter-spacing:-1px; gap:9px}
+  .logo small {font-size:14px; font-weight:500; letter-spacing:0; color:var(--muted); border-left:1px solid var(--line); padding-left:16px; margin-left:8px}
+  button {font:inherit; font-size:14px; font-weight:600; line-height:1.25; background:transparent; border:0; color:inherit; padding:0; cursor:pointer; min-height:44px; border-radius:9px; transition:background-color var(--press),color var(--press),transform var(--press) var(--out)}
+  button:focus-visible {outline:3px solid #fff; outline-offset:4px}
+  button:active {transform:scale(.975)}
+  .switch {padding:4px; background:var(--surface); border-radius:12px}
+  .switch button {padding:0 18px; color:var(--muted)}
+  .switch [aria-pressed=true] {color:white; background:#39393f}
+  button:disabled {opacity:.5; cursor:default}
+  .hero {position:relative; isolation:isolate; overflow:hidden; border-radius:18px; background:#12141c; display:flex; flex-direction:column; justify-content:end; min-height:clamp(390px,39vw,480px); padding:clamp(24px,4vw,60px)}
+  .scene,.hero:after {position:absolute; inset:0; z-index:-2; pointer-events:none}
+  .scene {opacity:0; transition:opacity var(--scene) var(--slow); overflow:hidden}
+  .scene.on {opacity:1}
+  .hero:after {content:""; z-index:-1; background:linear-gradient(90deg,#080910ed,#080910a6 36%,transparent 70%),linear-gradient(0deg,#08091090,transparent 45%)}
+  svg {display:block}
+  .scene svg,.still svg {width:100%; height:100%}
+  .label {font-size:11px; font-weight:750; letter-spacing:2px; text-transform:uppercase; display:flex; align-items:center; gap:10px}
+  .label:before {content:""; width:24px; height:3px; background:var(--accent)}
+  h1,h2,p {margin:0}
+  h1 {font-size:clamp(44px,6vw,82px); line-height:1.08; letter-spacing:-.06em; margin:10px 0 14px}
+  .summary {max-width:38ch; min-height:3em; text-wrap:pretty; color:#eeeef1}
+  .controls {margin-top:28px}
+  .actions,.steps {gap:10px}
+  .actions button {padding:0 20px; min-height:48px; display:flex; align-items:center; justify-content:center; gap:9px}
+  .primary {background:var(--red)}
+  .primary:hover {background:#c90915}
+  .secondary,.round {background:#1b1b22de; box-shadow:inset 0 0 0 1px #ffffff35}
+  .secondary:hover,.round:hover {background:#363640}
+  .round {width:44px; height:44px; border-radius:50%; display:grid; place-items:center}
+  .count {font-size:13px; font-weight:600; letter-spacing:2px; font-variant-numeric:tabular-nums; margin-right:6px; text-shadow:0 1px 4px black}
+  .row {margin:26px 0 14px}
+  h2 {font-size:22px; letter-spacing:-.04em; line-height:1.2}
+  .note {color:var(--muted); font-size:14px}
+  .titles {display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(10px,2vw,24px)}
+  .tile {min-width:0; text-align:left; display:grid; grid-template-columns:minmax(0,1fr); gap:5px; align-content:start}
+  .still {width:100%; aspect-ratio:2.72; display:block; overflow:hidden; border-radius:10px; margin-bottom:6px}
+  .tile[aria-pressed=true] .still {outline:2px solid var(--accent); outline-offset:3px}
+  .still svg {transition:transform var(--card) var(--out)}
+  @media (hover:hover) and (pointer:fine) {.tile:hover svg {transform:scale(1.025)}}
+  .tile:focus-visible svg {transform:scale(1.025)}
+  .tile strong {font-size:16px; letter-spacing:-.025em}
+  .tile span:last-child {font-weight:400; color:var(--muted); font-size:13px}
+  footer {border-top:1px solid var(--line); margin-top:26px; padding-top:18px; display:flex; flex-wrap:wrap; gap:8px 28px; justify-content:space-between}
+  #timing {font-variant-numeric:tabular-nums; color:#e9e9ed}
+  dialog {background:var(--surface); color:#fff; border:1px solid var(--line); border-radius:18px; width:min(450px,94%); padding:26px; overscroll-behavior:contain}
+  dialog[open] {animation:enter var(--panel) var(--out)}
+  dialog::backdrop {background:#000a}
+  dialog .row {margin:0 0 10px}
+  dialog p {margin-top:12px}
+  dialog h2 {font-size:30px}
+  .episodes {list-style:none; padding:0; margin:22px 0 0}
+  .episodes li {padding:12px 0; border-top:1px solid var(--line); display:flex; gap:14px}
+  .episodes span {color:var(--muted); font-variant-numeric:tabular-nums}
+  .episodes small {margin-left:auto; color:var(--muted)}
+  @keyframes enter {from {opacity:0;transform:translateY(12px)} to {opacity:1;transform:none}}
+  @media(max-width:720px) {
+    header {flex-direction:column; gap:14px; padding:18px 0}
+    .switch {width:100%} .switch button {padding:0 8px; flex:1}
+    .hero {min-height:460px; padding:20px}
+    .hero:after {background:linear-gradient(0deg,#080910 3%,#080910df 32%,#08091090 56%,transparent 79%)}
+    .scene {bottom:23%}
+    .scene svg {width:120%}
+    .still svg {width:155%}
+    .scene:nth-child(2) svg {width:100%}
+    .tile:nth-child(2) svg {width:110%}
+    .controls {margin-top:20px}
+    .steps {position:absolute; top:16px; right:16px}
+    .count {display:none}
+    .summary {font-size:15px; min-height:4.5em}
+    .actions {width:100%} .actions button {flex:1; padding:0 7px}
+    .row {flex-wrap:wrap; gap:6px}
+    .still {aspect-ratio:2/3}
+    .tile strong {font-size:14px} .tile span:last-child {font-size:12px}
+    .note {font-size:13px}
+    h1 {font-size:clamp(35px,10vw,54px)}
+    dialog {margin:auto auto 0; width:100%; max-width:100%; border-radius:18px 18px 0 0; padding:20px}
+  }
+  :root[data-still] * {transition:none; animation:none; transform:none}
+  @media(prefers-reduced-motion:reduce) {* {transition:none!important; animation:none!important; transform:none!important}}
+</style>
+<main>
+  <header>
+    <div class="logo">
+      <svg viewBox="-20 -20 40 40" width="32" height="32" fill="#ff374a" aria-hidden="true">
+        <path id="petal" d="M0-2Q-12-12-3-19L0-16 3-19Q12-12 0-2"/>
+        <use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/>
+        <use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/>
+      </svg>
+      sakuraTV <small>Motion study</small>
+    </div>
+    <div class="switch" role="group" aria-label="Animation pace">
+      <button data-speed="quick" aria-pressed="false">Quick</button>
+      <button data-speed="calm" aria-pressed="true">Calm</button>
+      <button data-speed="still" aria-pressed="false">Reduced</button>
+    </div>
+  </header>
+  <section class="hero" aria-label="Featured series">
+    <div id="art" aria-hidden="true"></div>
+    <div class="label">Featured series</div>
+    <div id="copy" aria-live="polite" aria-atomic="true">
+      <h1></h1>
+      <p class="summary"></p>
+    </div>
+    <div class="controls">
+      <div class="actions">
+        <button class="primary" id="details" aria-haspopup="dialog">View details</button>
+        <button class="secondary" id="save" aria-pressed="false" aria-label="Save series"></button>
+      </div>
+      <div class="steps">
+        <span class="count"></span>
+        <button class="round" id="prev" aria-label="Previous series"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        <button class="round" id="next" aria-label="Next series"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <div class="row"><h2>Choose a scene</h2><p class="note">Switch the pace, then try the arrows, Save and View details.</p></div>
+  <div class="titles" role="group" aria-label="Show featured series"></div>
+  <footer class="note">
+    <p id="timing" aria-live="polite"></p>
+    <p>Fictional titles · Saves reset on reload</p>
+  </footer>
+</main>
+<dialog aria-labelledby="series">
+  <div class="row">
+    <h2 id="series"></h2>
+    <button class="round" id="close" autofocus aria-label="Close details">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4 16 16M4 16 16 4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+  </div>
+  <span class="note" id="meta"></span>
+  <p id="synopsis"></p>
+  <ol class="episodes"></ol>
+</dialog>
+<script>
+  const titles = [
+    {name:'Last Train', genre:'Mystery', summary:'At dusk, an empty train pulls into a station that closed twenty years ago.',
+      episodes:['Platform Zero','A Ticket for Two','The Last Stop'], sky:['#422843','#ef6558','#ffcb78'],ink:'#221529',sun:'#fff2b9'},
+    {name:'Blue Hour', genre:'Fantasy', summary:'Every night, a lighthouse keeper sends one wish across a sea of stars.',
+      episodes:['First Light','A Signal at Sea','The Wish'], sky:['#101947','#3057aa','#74ddee'],ink:'#071536',sun:'#d4f7ff'},
+    {name:'Wild Echo', genre:'Adventure', summary:'Two sisters follow a voice on the wind to a shrine above the clouds.',
+      episodes:['Northbound','The Wind Singer','Above the Ridge'], sky:['#29565d','#7ab8a1','#ffdf9d'],ink:'#112c32',sun:'#fff5cc'}
+  ];
+  const $ = s => document.querySelector(s);
+  const each = (n,draw) => Array.from({length:n},(_,i)=>draw(i)).join('');
+  // Fixed, seeded vector scenery keeps each trial identical without network requests.
+  function landscape(t,i,id) {
+    let seed = 71+i*91;
+    const rand = () => (seed=seed*16807%2147483647)/2147483647;
+    const ridge = (y,a) => 'M0 520 '+each(121,x=>'L'+x*10+' '+(y+a*Math.sin(x/8+i*3)+a*.4*Math.cos(x/3)+rand()*9))+'V520Z';
+    const skyline = each(62,j=>{
+      const x=j*20, y=340-rand()*76;
+      return '<rect x="'+x+'" y="'+y+'" width="23" height="100"/>'+each(4,k=>
+        '<rect x="'+(x+3+(k%2)*8)+'" y="'+(y+8+Math.floor(k/2)*10)+'" width="4" height="3" opacity="'+rand()+'" fill="'+t.sun+'"/>');
+    });
+    const train = '<path d="M450 382H1200V410H450ZM600 410H625V520H600ZM980 410H1005V520H980Z"/>'+
+      each(4,j=>'<g transform="translate('+(610+j*122)+' 346)"><rect width="118" height="34" rx="5"/>'+
+        each(7,k=>'<rect x="'+(6+k*16)+'" y="6" width="11" height="11" rx="1" fill="'+t.sun+'"/>')+'</g>')+
+      '<path d="M0 320Q620 367 1010 278Q1130 293 1200 260M0 312Q620 350 1010 270Q1130 283 1200 249" stroke="currentColor" stroke-width="2" fill="none"/>'+
+      '<path d="M1005 227h10v160h-10zM977 248h66v6h-66zM984 269h54v6h-54z"/>';
+    const tower = '<path d="M540 520Q770 297 912 345T1200 470V520ZM818 346L840 185H863L887 346Z M826 185H878V196H826ZM825 152L852 132 878 152Z"/>'+
+      '<rect x="836" y="153" width="32" height="31" fill="'+t.sun+'"/><path d="M836 153V185M867 153V185M852 153V185" stroke="currentColor" stroke-width="4"/>'+
+      '<path d="M858 160 1200 81V255L858 178Z" fill="'+t.sun+'" opacity=".18"/>';
+    const gate = '<path d="M760 185Q863 207 966 185L952 210Q863 220 774 210ZM782 236H944V248H782ZM800 210H816L809 402H790ZM910 210H926L936 402H917ZM854 210H870V240H854Z"/>';
+    const trees = each(44,j=>{
+      const x=310+j*22, h=(32+rand()*105)*(Math.abs(x-850)/340+.18);
+      return '<path transform="translate('+x+' '+(411+25*Math.cos(x/94))+') scale('+(h/100)+')" d="M0-100-18-42-9-46-30-10-17-17-39 24H38L18-17 30-10 9-46 17-42Z"/>';
+    });
+    return `<svg viewBox="0 0 1200 500" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" style="color:${t.ink}">
+      <defs><linearGradient id="${id}" x2="0" y2="1">
+        <stop stop-color="${t.sky[0]}"/><stop offset=".46" stop-color="${t.sky[1]}"/><stop offset=".73" stop-color="${t.sky[2]}"/>
+      </linearGradient></defs>
+      <rect width="1200" height="500" fill="url(#${id})"/>
+      <circle cx="${[850,1000,862][i]}" cy="${[210,112,205][i]}" r="${[91,47,122][i]}" fill="${t.sun}"/>
+      <g fill="${t.sun}">${each(70,()=>'<circle cx="'+rand()*1200+'" cy="'+rand()*200+'" r="'+rand()*1.6+'" opacity=".8"/>')}
+      ${each(24,()=>'<ellipse cx="'+rand()*1200+'" cy="'+(rand()*194+71)+'" rx="'+(rand()*120+14)+'" ry="'+(rand()*3+1)+'" opacity=".2"/>')}</g>
+      <g fill="currentColor">
+        <path d="${ridge(245,48)}" opacity=".28"/>
+        <path d="${ridge(300,36)}" opacity=".44"/>
+        ${i===0?'<g opacity=".72">'+skyline+'</g>':''}
+        <path d="${ridge(346,24)}" opacity=".65"/>
+        ${[train,tower,gate+trees][i]}
+        <path d="${ridge(i===2?386:436,24)}"/>
+      </g>
+      <path d="M713 121q10 1 13 6q4-6 14-9m-46 19q8-1 10 4q1-4 9-6m42-31q7 0 9 4q2-5 9-6" fill="none" stroke="currentColor" stroke-width="2"/>
+    </svg>`;
+  }
+  const saved = new Set();
+  let active = 0;
+  const series = $('.titles');
+  titles.forEach((t,i)=>{
+    $('#art').insertAdjacentHTML('beforeend','<div class="scene">'+landscape(t,i,'banner'+i)+'</div>');
+    const tile = document.createElement('button');
+    tile.className='tile';
+    tile.innerHTML='<span class="still">'+landscape(t,i,'thumb'+i)+'</span><strong>'+t.name+'</strong><span>'+t.genre+' · 3 eps</span>';
+    tile.onclick=()=>select(i);
+    series.append(tile);
+  });
+  function updateSave(){
+    const yes=saved.has(active);
+    $('#save').setAttribute('aria-pressed',String(yes));
+    $('#save').textContent=yes?'✓ Saved':'＋ Save';
+  }
+  function select(i){
+    active=(i+titles.length)%titles.length;
+    const t=titles[active];
+    $('h1').textContent=t.name;
+    $('.summary').textContent=t.summary;
+    $('.count').textContent='0'+(active+1)+' / 03';
+    document.querySelectorAll('.scene').forEach((el,j)=>el.classList.toggle('on',j===active));
+    document.querySelectorAll('.tile').forEach((el,j)=>el.setAttribute('aria-pressed',String(j===active)));
+    updateSave();
+  }
+  $('#next').onclick=()=>select(active+1);
+  $('#prev').onclick=()=>select(active-1);
+  $('#save').onclick=()=>{if(saved.has(active)) saved.delete(active); else saved.add(active); updateSave()};
+  $('#details').onclick=()=>{
+    const t=titles[active];
+    $('#series').textContent=t.name;
+    $('#meta').textContent=t.genre+' · 3 episodes';
+    $('#synopsis').textContent=t.summary;
+    $('.episodes').innerHTML=t.episodes.map((ep,j)=>'<li><span>0'+(j+1)+'</span>'+ep+'<small>24 min</small></li>').join('');
+    $('dialog').showModal();
+  };
+  $('#close').onclick=()=>$('dialog').close();
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const speeds={quick:[100,150,200,300],calm:[120,240,360,600],still:[0,0,0,0]};
+  let choice='calm';
+  function pace(){
+    const mode=reduced.matches?'still':choice;
+    const times=speeds[mode];
+    const root=document.documentElement;
+    root.toggleAttribute('data-still',mode==='still');
+    ['press','card','panel','scene'].forEach((name,i)=>root.style.setProperty('--'+name,times[i]+'ms'));
+    document.querySelectorAll('[data-speed]').forEach(b=>{
+      b.setAttribute('aria-pressed',String(b.dataset.speed===mode));
+      b.disabled=reduced.matches && b.dataset.speed!=='still';
+    });
+    $('#timing').textContent=reduced.matches?'Reduced motion is enabled on your device.':
+      ['Press','Card','Details','Scene'].map((v,i)=>v+' '+times[i]+' ms').join('  ·  ');
+  }
+  document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{choice=b.dataset.speed;pace()});
+  reduced.addEventListener('change',pace);
+  pace();
+  select(0);
+</script>
+</html>

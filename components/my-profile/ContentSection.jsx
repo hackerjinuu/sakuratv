@@ -13,7 +13,7 @@ const ContentSection = ({ id, title, data, onRemove, isLoading, onPlayClick }) =
     const router = useRouter();
 
     const handleBrowse = () => {
-        router.push('/Search');
+        router.push('/search');
     };
 
     return (

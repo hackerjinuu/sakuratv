@@ -1,6 +1,7 @@
 'use client';
 // Moved verbatim from app/watch/page.js.
 import { Play, Star, Bookmark, Heart } from 'lucide-react';
+import { formatScore } from '@/lib/utils';
 
 const AnimeHoverPopup = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWatchlist, onToggleFavorite }) => {
     if (!anime) return null;
@@ -10,7 +11,7 @@ const AnimeHoverPopup = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onTo
             <div>
                 <h3 className="font-bold text-lg line-clamp-2 mb-2">{anime.title_english || anime.title}</h3>
                 <div className="flex items-center gap-2 text-xs text-gray-400 mb-3 flex-wrap">
-                    {anime.score && <div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-3.5 h-3.5 fill-current" /><span>{anime.score}</span></div>}
+                    {anime.score && <div className="flex items-center gap-1 text-yellow-400 font-semibold"><Star className="w-3.5 h-3.5 fill-current" /><span>{formatScore(anime.score)}</span></div>}
                     {anime.score && <span className="text-gray-600">•</span>}
                     <span>{anime.type}</span><span className="text-gray-600">•</span><span>{anime.episodes || '?'} Ep</span>
                     {anime.status && <><span className="text-gray-600">•</span><span className="capitalize">{anime.status.replace(/_/g, ' ')}</span></>}

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, Suspense } from 'react';
 import { Play, Star, Bookmark, Heart } from 'lucide-react';
+import { formatScore } from '@/lib/utils';
 
 // A simple SVG star icon component
 const StarIcon = ({ className, filled = true }) => (
@@ -25,13 +26,11 @@ const AnimeHoverPopup = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onTo
                 <h3 className="font-bold text-lg line-clamp-2 mb-2">{anime.title_english || anime.title}</h3>
 
                 <div className="flex items-center gap-2 text-xs text-gray-400 mb-3 flex-wrap">
-                    {anime.score && (
-                        <div className="flex items-center gap-1 text-yellow-400 font-semibold">
+                    <div className="flex items-center gap-1 shrink-0 text-yellow-400 font-semibold">
                             <Star className="w-3.5 h-3.5 fill-current" />
-                            <span>{anime.score}</span>
+                            <span>{formatScore(anime.score)}</span>
                         </div>
-                    )}
-                    {anime.score && <span className="text-gray-600">•</span>}
+                    <span className="text-gray-600">•</span>
                     <span>{anime.type}</span>
                     <span className="text-gray-600">•</span>
                     <span>{anime.episodes || '?'} Ep</span>
@@ -192,17 +191,15 @@ const AnimeCard = ({ anime, onAnimeClick, isWatchlisted, isFavorited, onToggleWa
             <h3 className="font-bold text-white text-lg leading-tight mb-2 line-clamp-2 group-hover:text-[#E50914] transition-colors">
               {title_english || title || 'Unknown Title'}
             </h3>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
               <div className="flex items-center gap-2 text-sm text-gray-400">
                 <span className="px-2 py-1 bg-gray-700/50 rounded text-xs">{type || 'Unknown'}</span>
                 <span>{aired_from_year || 'N/A'}</span>
               </div>
-              {score && (
-                <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
                   <StarIcon className="w-4 h-4 text-yellow-500" />
-                  <span className="text-yellow-500 font-semibold text-sm">{score}</span>
+                  <span className="text-yellow-500 font-semibold text-sm">{formatScore(score)}</span>
                 </div>
-              )}
             </div>
           </div>
           {Array.isArray(genre) && genre.length > 0 && (
