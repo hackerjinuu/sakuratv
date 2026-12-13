@@ -10,6 +10,10 @@ const Footer = () => {
           <div>
             <h3 className="text-xl font-bold text-[#E50914] mb-4">sakuraTV</h3>
             <p className="text-gray-400 text-sm">Your ultimate destination for anime streaming.</p>
+            <Link href="/app" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#E50914]/40 bg-[#E50914]/10 px-3 py-2 text-sm font-medium text-white hover:bg-[#E50914]/20 transition-colors">
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden><path d="M17.6 9.48l1.84-3.18a.5.5 0 0 0-.87-.5l-1.86 3.22a11.4 11.4 0 0 0-9.42 0L5.43 5.8a.5.5 0 0 0-.87.5L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+              Get the Android app
+            </Link>
           </div>
 
           {/* Browse Links */}

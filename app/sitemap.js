@@ -34,6 +34,7 @@ export default async function sitemap() {
     { path: '', priority: 1, changeFrequency: 'daily' },
     { path: '/search', priority: 0.8, changeFrequency: 'daily' },
     { path: '/community', priority: 0.6, changeFrequency: 'daily' },
+    { path: '/app', priority: 0.6, changeFrequency: 'monthly' },
     { path: '/help', priority: 0.3, changeFrequency: 'monthly' },
     { path: '/login', priority: 0.2, changeFrequency: 'yearly' },
     { path: '/signup', priority: 0.2, changeFrequency: 'yearly' },

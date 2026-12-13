@@ -149,6 +149,7 @@ const NAV_LINKS = [
     { href: '/', label: 'Home', mobileLabel: 'Home', match: (p) => p === '/' },
     { href: '/search', label: 'Search', mobileLabel: 'Browse', match: (p) => p.toLowerCase().startsWith('/search') },
     { href: '/community', label: 'Community', mobileLabel: 'Community', match: (p) => p.startsWith('/community') },
+    { href: '/app', label: 'Get the App', mobileLabel: 'Get the App', match: (p) => p === '/app' },
 ];
 
 const navClass = (active) => active
