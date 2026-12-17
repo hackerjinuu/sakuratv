@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { apiJson } from '@/lib/api';
-import { aniEmbedSources, isSafeEmbedUrl } from '@/lib/embed';
+import { aniEmbedSources, isSafeEmbedUrl, isZokoanimePlayer, ZOKOANIME_ORIGIN } from '@/lib/embed';
 import { ANILUT_HOSTS } from '@/lib/anilutHosts.mjs';
 
 export function isRavokUrl(value) {
@@ -22,18 +22,23 @@ function normalizeTrack(source) {
   return 'hindi';
 }
 
-async function backendSources(animeId, episodeNumber, signal) {
+async function backendSources(animeId, episodeNumber, signal, catalogId, anilistId) {
   const data = await apiJson(`/anime/${encodeURIComponent(animeId)}/episode/${encodeURIComponent(episodeNumber)}/sources`, { signal });
   const list = Array.isArray(data?.sources) ? data.sources : [];
   const allowedHosts = Array.isArray(data?.allowedHosts) ? data.allowedHosts : [];
-  const sources = list.filter(s => s
-    && typeof s.id === 'string'
-    && s.provider !== 'sample' && s.provider !== 'zokoanime'
-    && !s.id.startsWith('sample-')
-    && isSafeEmbedUrl(s.embedUrl, allowedHosts)
-    // AniEmbed URLs are constructed locally for the requested title and episode.
-    && new URL(s.embedUrl).hostname !== 'aniembed.se'
-    && s.provider !== 'aniembed');
+  const sources = list.filter(s => {
+    if (typeof s?.id !== 'string' || s.provider === 'sample' || s.id.startsWith('sample-')
+      || !isSafeEmbedUrl(s.embedUrl, allowedHosts)) return false;
+    if (s.provider === 'zokoanime' || isZokoanimePlayer(s.embedUrl)) {
+      if (s.provider !== 'zokoanime' || !['sub', 'dub'].includes(s.track)) return false;
+      const useMal = Number.isInteger(catalogId) && catalogId > 0 && catalogId < 10_000_000;
+      const id = useMal ? catalogId : anilistId || (catalogId - 10_000_000);
+      return Number.isInteger(id) && s.embedUrl ===
+        `${ZOKOANIME_ORIGIN}/stream/${useMal ? 'mal' : 'ani'}/${id}/${episodeNumber}/${s.track}`;
+    }
+    // AniEmbed is constructed locally, including the MAL-only catalogue fallback.
+    return new URL(s.embedUrl).hostname !== 'aniembed.se' && s.provider !== 'aniembed';
+  });
   return { sources, aniEmbedEnabled: data?.aniEmbedEnabled !== false };
 }
 
@@ -84,7 +89,7 @@ export function useEpisodeSources(anime, episodeNumber) {
     let cancelled = false;
     setState({ key, status: 'loading', sources: [], error: null });
 
-    const backend = backendSources(animeId, episodeNumber, signal);
+    const backend = backendSources(animeId, episodeNumber, signal, catalogId, anilistId);
     const tasks = [backend.then(result => result.sources)];
     if (title) {
       tasks.push(anilutSources({ title, episode: episodeNumber, season, kind }, signal));
@@ -132,14 +137,11 @@ export function useEpisodeSources(anime, episodeNumber) {
             });
           }
         }
-        // Main Hindi server (ravok.buzz) first, then ad-free backend sources,
-        // then secondary sandboxed Anilut servers, then AniEmbed.
-        const priority = s => (
-          s.isMain ? 0
-            : s.provider === 'aniembed' ? 3
-              : s.id?.startsWith('anilut-') ? 2
-                : 1
-        );
+        const priority = s => {
+          if (s.provider === 'aniembed' || s.isMain) return 0;
+          if (s.provider === 'zokoanime') return 1;
+          return s.id.startsWith('anilut-') ? 3 : 2;
+        };
         merged.sort((a, b) => priority(a) - priority(b));
         setState({ key, status: 'ready', sources: merged, error: null });
       })

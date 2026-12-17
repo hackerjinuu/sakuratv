@@ -11,7 +11,10 @@ const EMBED_HOSTS = (process.env.EMBED_ALLOWED_HOSTS || 'youtube.com,youtube-noc
   .map(h => h.trim().toLowerCase().replace(/^\*\./, ''))
   .filter(h => !/(^|\.)(zokoanime\.video|aniembed\.se)$/.test(h))
   .filter(h => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h));
-const FRAME_SRC = ["'self'", 'https://aniembed.se', ...ANILUT_HOSTS.flatMap(h => [`https://${h}`, `https://*.${h}`]), ...EMBED_HOSTS.flatMap(h => [`https://${h}`, `https://*.${h}`])].join(' ');
+const FRAME_SRC = [
+  "'self'", 'https://aniembed.se', 'https://zokoanime.video',
+  ...[...ANILUT_HOSTS, ...EMBED_HOSTS].flatMap(h => [`https://${h}`, `https://*.${h}`]),
+].join(' ');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

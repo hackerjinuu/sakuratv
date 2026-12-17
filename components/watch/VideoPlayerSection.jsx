@@ -5,12 +5,14 @@ import { ToggleSwitch } from './ToggleSwitch';
 import { EpisodeList } from './EpisodeList';
 import { ServerSelector } from './ServerSelector';
 import { useEpisodeSources } from './useEpisodeSources';
-import { useAniEmbedBridge } from './useAniEmbedBridge';
+import { usePlayerBridge } from './usePlayerBridge';
 import {
   PLAYER_SANDBOX,
   PLAYER_ALLOW,
   PLAYER_REFERRER,
   configureAniEmbed,
+  configureZokoanime,
+  isZokoanimePlayer,
 } from '@/lib/embed';
 
 // A cross-origin player can't report errors, so a player that hasn't loaded
@@ -34,24 +36,26 @@ const VideoPlayerSection = React.memo(({
   onEpisodeComplete,
 }) => {
   const { status: sourcesStatus, sources, error: sourcesError, retry: retrySources } = useEpisodeSources(animeDetails, selectedEpisode);
-  const [selectedTrack, setSelectedTrack] = useState('hindi');
+  const [selectedTrack, setSelectedTrack] = useState(null);
   const [currentId, setCurrentId] = useState(null);
   const [failedIds, setFailedIds] = useState([]);
   const [showRealPlayer, setShowRealPlayer] = useState(false);
   const [isPlayerLoading, setIsPlayerLoading] = useState(false);
   const iframeRef = useRef(null);
+  const playbackTime = useRef(null);
+  const [switchTime, setSwitchTime] = useState(null);
   const keepPlayingRef = useRef(false);
   const autoPlayRef = useRef(autoPlay);
   autoPlayRef.current = autoPlay;
 
-  // Prefer Hindi (ravok.buzz main server) when available; otherwise fall back to
-  // the first track that has servers (Sub, then Dub).
+  // Start on AniEmbed, then respect the viewer's audio choice across episodes.
   const activeTrack = useMemo(() => {
     if (sources.some(s => s.track === selectedTrack)) return selectedTrack;
+    if (sources.some(s => s.provider === 'aniembed' && s.track === 'sub')) return 'sub';
     for (const candidate of ['hindi', 'sub', 'dub']) {
       if (sources.some(s => s.track === candidate)) return candidate;
     }
-    return selectedTrack;
+    return selectedTrack || 'sub';
   }, [sources, selectedTrack]);
 
   const trackSources = useMemo(
@@ -65,20 +69,25 @@ const VideoPlayerSection = React.memo(({
     || null;
   const videoUrl = current?.embedUrl || null;
   const isAniEmbed = current?.provider === 'aniembed';
+  const isZokoanime = current?.provider === 'zokoanime' && isZokoanimePlayer(videoUrl);
   const allFailed = trackSources.length > 0 && trackSources.every(s => failedIds.includes(s.id));
 
-  const iframeSrc = !showRealPlayer || !videoUrl || (isAniEmbed && initialTime === null) ? null
-    : isAniEmbed ? configureAniEmbed(videoUrl, {
-      time: initialTime,
-      hasPrev: Boolean(onPrev),
-      hasNext: Boolean(onNext),
-    }) : videoUrl;
+  const time = switchTime ?? initialTime;
+  let iframeSrc = null;
+  if (showRealPlayer && videoUrl && (time !== null || !(isAniEmbed || isZokoanime))) {
+    if (isAniEmbed) {
+      iframeSrc = configureAniEmbed(videoUrl, { time, hasPrev: Boolean(onPrev), hasNext: Boolean(onNext) });
+    } else {
+      iframeSrc = isZokoanime ? configureZokoanime(videoUrl, time) : videoUrl;
+    }
+  }
 
   const markServerFailed = useCallback((failedId) => {
     if (!failedId) return;
     setFailedIds(ids => (ids.includes(failedId) ? ids : [...ids, failedId]));
     const next = trackSources.find(s => s.id !== failedId && !failedIds.includes(s.id));
     if (next) {
+      setSwitchTime(playbackTime.current);
       setCurrentId(next.id);
       setIsPlayerLoading(true);
     } else {
@@ -99,18 +108,22 @@ const VideoPlayerSection = React.memo(({
   };
 
   const handleSelectServer = useCallback((id) => {
+    if (id === current?.id) return;
+    setSwitchTime(playbackTime.current);
     setFailedIds(ids => ids.filter(x => x !== id)); // let the viewer retry a failed server
     setCurrentId(id);
     if (showRealPlayer) setIsPlayerLoading(true);
-  }, [showRealPlayer]);
+  }, [showRealPlayer, current?.id]);
 
   const handleSelectTrack = useCallback((track) => {
+    if (track === activeTrack) return;
+    setSwitchTime(playbackTime.current);
     setSelectedTrack(track);
     const firstInTrack = sources.find(s => s.track === track && !failedIds.includes(s.id))
       || sources.find(s => s.track === track);
     setCurrentId(firstInTrack?.id || null);
     if (showRealPlayer && firstInTrack) setIsPlayerLoading(true);
-  }, [sources, failedIds, showRealPlayer]);
+  }, [sources, failedIds, showRealPlayer, activeTrack]);
 
   const retryAll = () => {
     setFailedIds([]);
@@ -126,10 +139,13 @@ const VideoPlayerSection = React.memo(({
     handler();
   };
 
-  useAniEmbedBridge({
-    src: isAniEmbed ? iframeSrc : null,
+  usePlayerBridge({
+    src: isAniEmbed || isZokoanime ? iframeSrc : null,
     iframeRef,
-    onProgress: onWatchProgress,
+    onProgress: (position, duration, immediate) => {
+      playbackTime.current = position;
+      onWatchProgress?.(position, duration, immediate);
+    },
     onEnded: duration => {
       onEpisodeComplete?.(duration);
       if (autoNext) navigateFromPlayer(onNext);
@@ -151,7 +167,7 @@ const VideoPlayerSection = React.memo(({
   // Reset per-anime state when switching anime.
   useEffect(() => {
     keepPlayingRef.current = false;
-    setSelectedTrack('hindi');
+    setSelectedTrack(null);
     setShowRealPlayer(false);
     setIsPlayerLoading(false);
     setCurrentId(null);
@@ -161,6 +177,8 @@ const VideoPlayerSection = React.memo(({
   // Reset per-episode state; keep playing automatically if autoPlay or autoNext triggered the transition.
   useEffect(() => {
     const shouldKeepPlaying = keepPlayingRef.current || Boolean(autoPlayRef.current);
+    playbackTime.current = null;
+    setSwitchTime(null);
     keepPlayingRef.current = false;
     setFailedIds([]);
     setCurrentId(null);
@@ -191,7 +209,8 @@ const VideoPlayerSection = React.memo(({
             src={iframeSrc}
             title={`Video player: ${current.server}`}
             frameBorder="0"
-            sandbox={PLAYER_SANDBOX}
+            // Zokoanime refuses sandboxed frames. Only the validated episode endpoint is exempt.
+            sandbox={isZokoanime ? undefined : PLAYER_SANDBOX}
             allow={PLAYER_ALLOW}
             referrerPolicy={PLAYER_REFERRER}
             allowFullScreen
