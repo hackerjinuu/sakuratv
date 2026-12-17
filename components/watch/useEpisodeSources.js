@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { apiJson } from '@/lib/api';
-import { isSafeEmbedUrl, ZOKOANIME_HOST } from '@/lib/embed';
+import { aniEmbedSources, isSafeEmbedUrl } from '@/lib/embed';
 import { ANILUT_HOSTS } from '@/lib/anilutHosts.mjs';
 
 export function isRavokUrl(value) {
@@ -15,9 +15,6 @@ export function isRavokUrl(value) {
 }
 
 function normalizeTrack(source) {
-  if (source?.provider === 'zokoanime') {
-    return source.track === 'dub' ? 'dub' : 'sub';
-  }
   if (source?.track === 'dub' || source?.track === 'sub' || source?.track === 'hindi') {
     return source.track;
   }
@@ -28,14 +25,28 @@ function normalizeTrack(source) {
 async function backendSources(animeId, episodeNumber, signal) {
   const data = await apiJson(`/anime/${encodeURIComponent(animeId)}/episode/${encodeURIComponent(episodeNumber)}/sources`, { signal });
   const list = Array.isArray(data?.sources) ? data.sources : [];
-  const allowedHosts = Array.isArray(data?.allowedHosts) && data.allowedHosts.length
-    ? data.allowedHosts
-    : [ZOKOANIME_HOST];
-  return list.filter(s => s
-    && s.provider !== 'sample'
-    && !s.id?.startsWith('sample-')
-    && typeof s.embedUrl === 'string'
-    && isSafeEmbedUrl(s.embedUrl, allowedHosts));
+  const allowedHosts = Array.isArray(data?.allowedHosts) ? data.allowedHosts : [];
+  const sources = list.filter(s => s
+    && typeof s.id === 'string'
+    && s.provider !== 'sample' && s.provider !== 'zokoanime'
+    && !s.id.startsWith('sample-')
+    && isSafeEmbedUrl(s.embedUrl, allowedHosts)
+    // AniEmbed URLs are constructed locally for the requested title and episode.
+    && new URL(s.embedUrl).hostname !== 'aniembed.se'
+    && s.provider !== 'aniembed');
+  return { sources, aniEmbedEnabled: data?.aniEmbedEnabled !== false };
+}
+
+async function resolveAniEmbed(anilistId, catalogId, episode, signal) {
+  if (anilistId > 0) return aniEmbedSources(anilistId, episode);
+  // SakuraTV imports use 10,000,000 + AniList ID when no MAL ID exists.
+  if (catalogId > 10_000_000) return aniEmbedSources(catalogId - 10_000_000, episode);
+  const response = await fetch('/anilist-id?mal=' + catalogId, { signal });
+  if (!response.ok) throw new Error('AniList lookup failed');
+  const { id } = await response.json();
+  const sources = aniEmbedSources(id, episode);
+  if (!sources.length) throw new Error('Missing AniList ID');
+  return sources;
 }
 
 async function anilutSources(params, signal) {
@@ -52,9 +63,12 @@ async function anilutSources(params, signal) {
 
 export function useEpisodeSources(anime, episodeNumber) {
   const animeId = anime?._id;
+  const anilistId = anime?.anilist_id;
+  const catalogId = anime?.anime_id;
   const title = (anime?.title_english || anime?.title || '').trim();
   const season = anime?.season_number || 0;
   const kind = anime?.type?.toLowerCase() === 'movie' ? 'movie' : 'series';
+  const key = animeId + ':' + episodeNumber;
   const [state, setState] = useState({ status: 'idle', sources: [], error: null });
   const [attempt, setAttempt] = useState(0);
 
@@ -68,11 +82,19 @@ export function useEpisodeSources(anime, episodeNumber) {
     const { signal } = controller;
     const timer = setTimeout(() => controller.abort(), 20000);
     let cancelled = false;
-    setState({ status: 'loading', sources: [], error: null });
+    setState({ key, status: 'loading', sources: [], error: null });
 
-    const tasks = [backendSources(animeId, episodeNumber, signal)];
+    const backend = backendSources(animeId, episodeNumber, signal);
+    const tasks = [backend.then(result => result.sources)];
     if (title) {
       tasks.push(anilutSources({ title, episode: episodeNumber, season, kind }, signal));
+    }
+
+    if ((Number.isSafeInteger(anilistId) && anilistId > 0)
+      || (Number.isSafeInteger(catalogId) && catalogId > 0 && catalogId !== 10_000_000)) {
+      // Older APIs do not advertise the flag. Continue to work during the migration.
+      tasks.push(backend.catch(() => null).then(result => result?.aniEmbedEnabled === false
+        ? [] : resolveAniEmbed(anilistId, catalogId, Number(episodeNumber), signal)));
     }
 
     Promise.allSettled(tasks)
@@ -84,7 +106,7 @@ export function useEpisodeSources(anime, episodeNumber) {
           const error = reason?.name === 'AbortError'
             ? 'Video servers took too long to answer.'
             : 'Video servers are unavailable. Please retry.';
-          setState({ status: 'error', sources: [], error });
+          setState({ key, status: 'error', sources: [], error });
           return;
         }
 
@@ -111,21 +133,24 @@ export function useEpisodeSources(anime, episodeNumber) {
           }
         }
         // Main Hindi server (ravok.buzz) first, then ad-free backend sources,
-        // then secondary sandboxed Anilut servers, then Zokoanime.
+        // then secondary sandboxed Anilut servers, then AniEmbed.
         const priority = s => (
           s.isMain ? 0
-            : s.provider === 'zokoanime' ? 3
+            : s.provider === 'aniembed' ? 3
               : s.id?.startsWith('anilut-') ? 2
                 : 1
         );
         merged.sort((a, b) => priority(a) - priority(b));
-        setState({ status: 'ready', sources: merged, error: null });
+        setState({ key, status: 'ready', sources: merged, error: null });
       })
       .finally(() => clearTimeout(timer));
 
     return () => { cancelled = true; clearTimeout(timer); controller.abort(); };
-  }, [animeId, episodeNumber, title, season, kind, attempt]);
+  }, [animeId, anilistId, catalogId, episodeNumber, title, season, kind, attempt, key]);
 
   const retry = useCallback(() => setAttempt(a => a + 1), []);
+  if (animeId && episodeNumber && state.key !== key) {
+    return { status: 'loading', sources: [], error: null, retry };
+  }
   return { ...state, retry };
 }

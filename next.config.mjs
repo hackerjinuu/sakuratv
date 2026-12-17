@@ -6,11 +6,12 @@ const BACKEND_ORIGIN = (process.env.BACKEND_ORIGIN || 'http://localhost:3001').r
 
 // Video player domains the browser may load in iframes. Keep in sync with the
 // backend's EMBED_ALLOWED_HOSTS (a domain also allows its subdomains).
-const EMBED_HOSTS = (process.env.EMBED_ALLOWED_HOSTS || 'youtube.com,youtube-nocookie.com,youtu.be,vimeo.com,mediadelivery.net,zokoanime.video')
+const EMBED_HOSTS = (process.env.EMBED_ALLOWED_HOSTS || 'youtube.com,youtube-nocookie.com,youtu.be,vimeo.com,mediadelivery.net')
   .split(',')
   .map(h => h.trim().toLowerCase().replace(/^\*\./, ''))
+  .filter(h => !/(^|\.)(zokoanime\.video|aniembed\.se)$/.test(h))
   .filter(h => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h));
-const FRAME_SRC = ["'self'", ...ANILUT_HOSTS.flatMap(h => [`https://${h}`, `https://*.${h}`]), ...EMBED_HOSTS.flatMap(h => [`https://${h}`, `https://*.${h}`])].join(' ');
+const FRAME_SRC = ["'self'", 'https://aniembed.se', ...ANILUT_HOSTS.flatMap(h => [`https://${h}`, `https://*.${h}`]), ...EMBED_HOSTS.flatMap(h => [`https://${h}`, `https://*.${h}`])].join(' ');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

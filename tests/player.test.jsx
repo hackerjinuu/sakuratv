@@ -5,20 +5,20 @@ vi.mock('@/lib/api', () => ({ apiJson: vi.fn() }));
 import { apiJson } from '@/lib/api';
 import {
   isSafeEmbedUrl,
-  isZokoanimeEmbedUrl,
-  buildZokoanimeEmbedUrl,
-  ZOKOANIME_ORIGIN,
+  aniEmbedSources,
+  configureAniEmbed,
+  ANIEMBED_ORIGIN,
 } from '@/lib/embed';
 import { VideoPlayerSection, PLAYER_LOAD_TIMEOUT_MS } from '@/components/watch/VideoPlayerSection';
 
-const HOSTS = ['youtube.com', 'youtube-nocookie.com', 'vimeo.com', 'zokoanime.video', 'ravok.buzz'];
+const HOSTS = ['youtube.com', 'youtube-nocookie.com', 'vimeo.com', 'aniembed.se', 'ravok.buzz'];
 const YT = 'https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ';
 const VIMEO = 'https://player.vimeo.com/video/76979871';
-const ZOKO_SUB = 'https://zokoanime.video/stream/mal/21/1/sub?color=e50914';
-const ZOKO_DUB = 'https://zokoanime.video/stream/mal/21/1/dub?color=e50914';
+const ANI_SUB = 'https://aniembed.se/e/151807/1?lang=sub';
 const RAVOK = 'https://ravok.buzz/video/hindi1';
-const anime = { title: 'Example', _id: '6b0eab3185185c50f74f9142', anime_id: 21, image_url: '', episodes_list: [{ episode_number: 1, title: 'One' }, { episode_number: 2, title: 'Two' }] };
+const anime = { title: 'Example', _id: '6b0eab3185185c50f74f9142', image_url: '', episodes_list: [{ episode_number: 1, title: 'One' }, { episode_number: 2, title: 'Two' }] };
 
+const catalogAnime = { ...anime, anime_id: 52299, anilist_id: 151807 };
 const renderPlayer = (props = {}) => render(
   <VideoPlayerSection animeDetails={anime} selectedEpisode={1} onEpisodeSelect={() => {}} onToggleAutoPlay={() => {}} onToggleAutoNext={() => {}} onToggleLight={() => {}} {...props} />,
 );
@@ -38,7 +38,7 @@ describe('isSafeEmbedUrl', () => {
   test('allows https players on listed hosts', () => {
     expect(isSafeEmbedUrl(YT, HOSTS)).toBe(true);
     expect(isSafeEmbedUrl(VIMEO, HOSTS)).toBe(true);
-    expect(isSafeEmbedUrl(ZOKO_SUB, HOSTS)).toBe(true);
+    expect(isSafeEmbedUrl(ANI_SUB, HOSTS)).toBe(true);
     expect(isSafeEmbedUrl(RAVOK, HOSTS)).toBe(true);
   });
   test.each([
@@ -54,30 +54,28 @@ describe('isSafeEmbedUrl', () => {
     expect(isSafeEmbedUrl(url, HOSTS)).toBe(false);
   });
 
-  test('validates and builds Zokoanime embed URLs', () => {
-    expect(isZokoanimeEmbedUrl(ZOKO_SUB)).toBe(true);
-    expect(isZokoanimeEmbedUrl('https://zokoanime.video/docs')).toBe(false);
-    expect(buildZokoanimeEmbedUrl('https://zokoanime.video/stream/anilist/16498/3/sub', {
-      color: '#35d5bf',
-      autoplay: true,
-      autoNext: true,
-      autoSkip: false,
-      time: 95.8,
-    })).toBe('https://zokoanime.video/stream/ani/16498/3/sub?color=35d5bf&autoplay=1&time=95&asi=0&autonext=1');
+  test('builds only valid AniList episodes and supported tracks', () => {
+    const sources = aniEmbedSources(151807, 1);
+    expect(sources.map(s => s.track)).toEqual(['sub', 'dub']);
+    expect(sources[0].embedUrl).toBe(ANI_SUB);
+    expect(configureAniEmbed(ANI_SUB, { time: 95.8, hasNext: true }))
+      .toBe(ANI_SUB + '&autoplay=1&t=95&hasPrev=0&hasNext=1');
+    expect(aniEmbedSources(undefined, 1)).toEqual([]);
+    expect(aniEmbedSources(12, 1.5)).toEqual([]);
+    expect(aniEmbedSources(0, 1)).toEqual([]);
+    expect(isSafeEmbedUrl('https://aniembed.se/docs', HOSTS)).toBe(false);
+    expect(isSafeEmbedUrl('https://sub.aniembed.se/e/123/4', HOSTS)).toBe(false);
+    expect(isSafeEmbedUrl('https://zokoanime.video/stream/ani/12/1/sub', ['zokoanime.video'])).toBe(false);
   });
 });
 
 describe('VideoPlayerSection', () => {
   test('shows ravok.buzz as the main Hindi server in a dropdown, with Dub/Sub/Hindi buttons below', async () => {
-    respondBackend([
-      { id: 'zokoanime-1', server: 'Zokoanime (Sub)', provider: 'zokoanime', track: 'sub', embedUrl: ZOKO_SUB },
-      { id: 'zokoanime-2', server: 'Zokoanime (Dub)', provider: 'zokoanime', track: 'dub', embedUrl: ZOKO_DUB },
-    ]);
     respond([
       { id: 'anilut-0', server: 'Anilut 1', quality: 'HD', embedUrl: one },
       { id: 'anilut-1', server: 'Anilut 2', embedUrl: RAVOK },
     ]);
-    renderPlayer();
+    renderPlayer({ animeDetails: catalogAnime });
     expect(screen.getByLabelText('Loading video servers')).toBeTruthy();
 
     const select = await screen.findByLabelText('Video server');
@@ -98,15 +96,11 @@ describe('VideoPlayerSection', () => {
   });
 
   test('switches servers via dropdown and switches audio tracks between Hindi, Sub, and Dub', async () => {
-    respondBackend([
-      { id: 'zokoanime-1', server: 'Zokoanime (Sub)', provider: 'zokoanime', track: 'sub', embedUrl: ZOKO_SUB },
-      { id: 'zokoanime-2', server: 'Zokoanime (Dub)', provider: 'zokoanime', track: 'dub', embedUrl: ZOKO_DUB },
-    ]);
     respond([
       { id: 'anilut-0', server: 'Anilut 1', embedUrl: RAVOK },
       { id: 'anilut-1', server: 'Anilut 2', embedUrl: one },
     ]);
-    renderPlayer({ autoNext: true, initialTime: 42 });
+    renderPlayer({ animeDetails: catalogAnime, autoNext: true, initialTime: 42, onNext: vi.fn() });
     fireEvent.click(await screen.findByLabelText('Play video'));
 
     // Main Hindi server (ravok.buzz) plays first inside sandbox
@@ -121,17 +115,17 @@ describe('VideoPlayerSection', () => {
     frame = screen.getByTitle('Video player: Anilut 2');
     expect(frame.getAttribute('src')).toBe(one);
 
-    // Switch to Sub track -> Zokoanime (Sub) without sandbox
+    // Switch to Sub track -> AniEmbed (Sub) inside sandbox
     fireEvent.click(screen.getByRole('button', { name: 'Sub' }));
-    frame = screen.getByTitle('Video player: Zokoanime (Sub)');
-    expect(frame.hasAttribute('sandbox')).toBe(false);
+    frame = screen.getByTitle('Video player: AniEmbed (Sub)');
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-presentation');
     expect(frame.getAttribute('allow')).toContain('autoplay');
-    expect(frame.getAttribute('src')).toBe('https://zokoanime.video/stream/mal/21/1/sub?color=e50914&autoplay=1&time=42&asi=0&autonext=1');
+    expect(frame.getAttribute('src')).toBe('https://aniembed.se/e/151807/1?lang=sub&autoplay=1&t=42&hasPrev=0&hasNext=1');
 
-    // Switch to Dub track -> Zokoanime (Dub)
+    // Switch to Dub track -> AniEmbed (Dub)
     fireEvent.click(screen.getByRole('button', { name: 'Dub' }));
-    frame = screen.getByTitle('Video player: Zokoanime (Dub)');
-    expect(frame.getAttribute('src')).toBe('https://zokoanime.video/stream/mal/21/1/dub?color=e50914&autoplay=1&time=42&asi=0&autonext=1');
+    frame = screen.getByTitle('Video player: AniEmbed (Dub)');
+    expect(frame.getAttribute('src')).toBe('https://aniembed.se/e/151807/1?lang=dub&autoplay=1&t=42&hasPrev=0&hasNext=1');
   });
 
   test('never loads a source that fails the browser check or a sample source', async () => {
@@ -200,86 +194,79 @@ describe('VideoPlayerSection', () => {
     await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('episode=2&'), expect.anything()));
   });
 
-  test('handles Zokoanime postMessage events, controls, and fullscreen bridge', async () => {
+  const send = (frame, name, data = {}, overrides = {}) => act(() => {
+    window.dispatchEvent(new MessageEvent('message', {
+      origin: ANIEMBED_ORIGIN, source: frame.contentWindow,
+      data: { source: 'aniembed', version: 1, type: 'event', name, data }, ...overrides,
+    }));
+  });
+
+  test('accepts progress and completion only from the active AniEmbed frame', async () => {
     const onWatchProgress = vi.fn();
     const onEpisodeComplete = vi.fn();
     const onNext = vi.fn();
-    respondBackend([
-      { id: 'zokoanime-1', server: 'Zokoanime (Sub)', provider: 'zokoanime', track: 'sub', embedUrl: ZOKO_SUB },
-      { id: 'zokoanime-2', server: 'Zokoanime (HSub)', provider: 'zokoanime', track: 'hsub', embedUrl: 'https://zokoanime.video/stream/mal/21/1/hsub?color=e50914' },
-    ]);
+    respondBackend([{ id: 'legacy', provider: 'zokoanime', track: 'sub', embedUrl: 'https://zokoanime.video/stream/mal/52299/1/sub' }], ['zokoanime.video']);
     respond([]);
-
-    renderPlayer({ autoNext: true, onNext, onWatchProgress, onEpisodeComplete });
-    // Automatically picks Sub track when Hindi has no servers
+    renderPlayer({ animeDetails: catalogAnime, autoNext: true, onNext, onWatchProgress, onEpisodeComplete });
     fireEvent.click(await screen.findByLabelText('Play video'));
-    const frame = screen.getByTitle('Video player: Zokoanime (Sub)');
-    const postMessageMock = vi.fn();
-    Object.defineProperty(frame, 'contentWindow', { value: { postMessage: postMessageMock }, configurable: true });
-
-    const wrap = document.getElementById('player-wrap');
-    wrap.requestFullscreen = vi.fn().mockResolvedValue(undefined);
-
-    // Untrusted origin messages must be ignored
-    act(() => {
-      window.dispatchEvent(new MessageEvent('message', {
-        origin: 'https://evil.example',
-        data: { channel: 'zokoanime', type: 'ended', auto_next: true },
-      }));
-    });
+    const frame = screen.getByTitle('Video player: AniEmbed (Sub)');
+    expect(screen.getByLabelText('Video server').options).toHaveLength(1);
+    send(frame, 'ended', {}, { origin: 'https://evil.example' });
+    send(frame, 'ended', {}, { source: window });
+    send(frame, 'ended', {}, { source: null });
+    send(frame, 'ended', {}, { data: { source: 'other', name: 'ended' } });
+    send(frame, 'progress', { currentTime: Infinity });
     expect(onNext).not.toHaveBeenCalled();
-
-    // Ready reports fullscreen state
-    act(() => {
-      window.dispatchEvent(new MessageEvent('message', {
-        origin: ZOKOANIME_ORIGIN,
-        data: { channel: 'zokoanime', type: 'ready' },
-      }));
-    });
-    expect(postMessageMock).toHaveBeenCalledWith({ channel: 'zokoanime', type: 'fullscreen', active: false }, ZOKOANIME_ORIGIN);
-
-    // Watching-log reports progress
-    act(() => {
-      window.dispatchEvent(new MessageEvent('message', {
-        origin: ZOKOANIME_ORIGIN,
-        data: { channel: 'zokoanime', type: 'watching-log', currentTime: 123, duration: 1400 },
-      }));
-    });
-    expect(onWatchProgress).toHaveBeenCalledWith(123, 1400);
-
-    // Toggling Auto Skip sends postMessage without changing iframe src
-    const srcBefore = frame.getAttribute('src');
-    fireEvent.click(screen.getByLabelText('Auto Skip'));
-    expect(postMessageMock).toHaveBeenCalledWith({ channel: 'zokoanime', type: 'autoskip', on: true }, ZOKOANIME_ORIGIN);
-    expect(frame.getAttribute('src')).toBe(srcBefore);
-
-    // Fullscreen enter request fullscreens outer wrapper
-    act(() => {
-      window.dispatchEvent(new MessageEvent('message', {
-        origin: ZOKOANIME_ORIGIN,
-        data: { channel: 'zokoanime', type: 'fullscreen', request: 'enter' },
-      }));
-    });
-    expect(wrap.requestFullscreen).toHaveBeenCalled();
-
-    // Error falls back to the next server in Sub track
-    act(() => {
-      window.dispatchEvent(new MessageEvent('message', {
-        origin: ZOKOANIME_ORIGIN,
-        data: { channel: 'zokoanime', type: 'error', message: 'stream unavailable' },
-      }));
-    });
-    expect(screen.getByTitle('Video player: Zokoanime (HSub)')).toBeTruthy();
-
-    // Ended triggers onEpisodeComplete + onNext when auto_next is enabled
-    act(() => {
-      window.dispatchEvent(new MessageEvent('message', {
-        origin: ZOKOANIME_ORIGIN,
-        data: { channel: 'zokoanime', type: 'ended', auto_next: true },
-      }));
-    });
-    expect(onEpisodeComplete).toHaveBeenCalled();
+    expect(onWatchProgress).not.toHaveBeenCalled();
+    send(frame, 'progress', { currentTime: 123, duration: 1400 });
+    send(frame, 'pause', { time: 125 });
+    expect(onWatchProgress).toHaveBeenCalledWith(123, 1400, false);
+    expect(onWatchProgress).toHaveBeenCalledWith(125, 1400, true);
+    send(frame, 'ended');
+    send(frame, 'ended');
+    expect(onEpisodeComplete).toHaveBeenCalledWith(1400);
     expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  test('supports manual player navigation and keeps Dub across episodes without stale resume time', async () => {
+    const props = { animeDetails: catalogAnime, onPrev: vi.fn(), onNext: vi.fn(), autoNext: false };
+    respond([]);
+    const { rerender } = renderPlayer({ ...props, initialTime: 87 });
+    fireEvent.click(await screen.findByLabelText('Play video'));
+    fireEvent.click(screen.getByRole('button', { name: 'Dub' }));
+    const frame = screen.getByTitle('Video player: AniEmbed (Dub)');
+    send(frame, 'ended');
+    expect(props.onNext).not.toHaveBeenCalled();
+    send(frame, 'next');
+    expect(props.onNext).toHaveBeenCalledOnce();
+    rerender(<VideoPlayerSection {...props} selectedEpisode={2} onNext={null} />);
+    const nextFrame = await screen.findByTitle('Video player: AniEmbed (Dub)');
+    expect(nextFrame.src).toBe('https://aniembed.se/e/151807/2?lang=dub&autoplay=1&hasPrev=1&hasNext=0');
+    send(nextFrame, 'previous');
+    expect(props.onPrev).toHaveBeenCalledOnce();
+  });
+
+  test('maps a MAL-only title before playing and never guesses the AniList ID', async () => {
+    fetch.mockImplementation(async url => Response.json(url === '/anilist-id?mal=52299' ? { id: 151807 } : { sources: [] }));
+    renderPlayer({ animeDetails: { ...anime, anime_id: 52299 }, autoPlay: true });
+    const frame = await screen.findByTitle('Video player: AniEmbed (Sub)');
+    expect(frame.src).toContain(ANI_SUB);
+    send(frame, 'error');
+    expect(screen.getByText('No server could load this episode')).toBeTruthy();
+  });
+
+  test('respects a backend that explicitly disables AniEmbed', async () => {
+    apiJson.mockResolvedValue({ aniEmbedEnabled: false, sources: [] });
+    respond([]);
+    renderPlayer({ animeDetails: catalogAnime });
+    expect(await screen.findByText('Video Not Available')).toBeTruthy();
+  });
+
+  test('AniList imports still play when both other source APIs fail', async () => {
+    apiJson.mockRejectedValueOnce(new Error('offline'));
+    fetch.mockRejectedValueOnce(new Error('offline'));
+    renderPlayer({ animeDetails: { ...anime, anime_id: 10151807 }, autoPlay: true });
+    expect((await screen.findByTitle('Video player: AniEmbed (Sub)')).src).toContain(ANI_SUB);
   });
 });
 

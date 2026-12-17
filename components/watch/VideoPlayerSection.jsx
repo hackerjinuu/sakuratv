@@ -5,14 +5,12 @@ import { ToggleSwitch } from './ToggleSwitch';
 import { EpisodeList } from './EpisodeList';
 import { ServerSelector } from './ServerSelector';
 import { useEpisodeSources } from './useEpisodeSources';
-import { useZokoanimeBridge } from './useZokoanimeBridge';
+import { useAniEmbedBridge } from './useAniEmbedBridge';
 import {
   PLAYER_SANDBOX,
   PLAYER_ALLOW,
   PLAYER_REFERRER,
-  isZokoanimeEmbedUrl,
-  isZokoanimeManagedPlayer,
-  buildZokoanimeEmbedUrl,
+  configureAniEmbed,
 } from '@/lib/embed';
 
 // A cross-origin player can't report errors, so a player that hasn't loaded
@@ -34,7 +32,6 @@ const VideoPlayerSection = React.memo(({
   initialTime = 0,
   onWatchProgress,
   onEpisodeComplete,
-  onPlayerModeChange,
 }) => {
   const { status: sourcesStatus, sources, error: sourcesError, retry: retrySources } = useEpisodeSources(animeDetails, selectedEpisode);
   const [selectedTrack, setSelectedTrack] = useState('hindi');
@@ -42,15 +39,10 @@ const VideoPlayerSection = React.memo(({
   const [failedIds, setFailedIds] = useState([]);
   const [showRealPlayer, setShowRealPlayer] = useState(false);
   const [isPlayerLoading, setIsPlayerLoading] = useState(false);
-  const [autoSkip, setAutoSkip] = useState(false);
-  const [skipNotice, setSkipNotice] = useState(null);
-
-  const wrapRef = useRef(null);
   const iframeRef = useRef(null);
   const keepPlayingRef = useRef(false);
-  const lastProgressRef = useRef({ currentTime: 0, duration: 0 });
-  const livePrefsRef = useRef({ autoPlay, autoNext, autoSkip, initialTime, onNext });
-  livePrefsRef.current = { autoPlay, autoNext, autoSkip, initialTime, onNext };
+  const autoPlayRef = useRef(autoPlay);
+  autoPlayRef.current = autoPlay;
 
   // Prefer Hindi (ravok.buzz main server) when available; otherwise fall back to
   // the first track that has servers (Sub, then Dub).
@@ -72,23 +64,15 @@ const VideoPlayerSection = React.memo(({
     || trackSources.find(s => !failedIds.includes(s.id))
     || null;
   const videoUrl = current?.embedUrl || null;
-  const isZokoanime = isZokoanimeEmbedUrl(videoUrl);
-  const isZokoanimeManaged = isZokoanimeManagedPlayer(videoUrl);
+  const isAniEmbed = current?.provider === 'aniembed';
   const allFailed = trackSources.length > 0 && trackSources.every(s => failedIds.includes(s.id));
 
-  // Build the initial Zokoanime URL only when opening/switching source or episode;
-  // later toggle changes are sent via postMessage so playback never reloads.
-  const iframeSrc = useMemo(() => {
-    if (!showRealPlayer || !videoUrl) return null;
-    if (!isZokoanimeManaged) return videoUrl;
-    const { autoNext: an, autoSkip: as, initialTime: t } = livePrefsRef.current;
-    return buildZokoanimeEmbedUrl(videoUrl, {
-      autoplay: true,
-      autoNext: Boolean(an),
-      autoSkip: Boolean(as),
-      time: t > 0 ? t : undefined,
-    });
-  }, [showRealPlayer, videoUrl, isZokoanimeManaged, selectedEpisode]);
+  const iframeSrc = !showRealPlayer || !videoUrl || (isAniEmbed && initialTime === null) ? null
+    : isAniEmbed ? configureAniEmbed(videoUrl, {
+      time: initialTime,
+      hasPrev: Boolean(onPrev),
+      hasNext: Boolean(onNext),
+    }) : videoUrl;
 
   const markServerFailed = useCallback((failedId) => {
     if (!failedId) return;
@@ -128,10 +112,6 @@ const VideoPlayerSection = React.memo(({
     if (showRealPlayer && firstInTrack) setIsPlayerLoading(true);
   }, [sources, failedIds, showRealPlayer]);
 
-  const handleToggleAutoSkip = useCallback(() => {
-    setAutoSkip(prev => !prev);
-  }, []);
-
   const retryAll = () => {
     setFailedIds([]);
     setCurrentId(null);
@@ -140,62 +120,33 @@ const VideoPlayerSection = React.memo(({
     retrySources();
   };
 
-  const bridgeActive = Boolean(showRealPlayer && isZokoanimeManaged);
+  const navigateFromPlayer = handler => {
+    if (!handler) return;
+    keepPlayingRef.current = true;
+    handler();
+  };
 
-  useEffect(() => {
-    onPlayerModeChange?.(bridgeActive);
-  }, [bridgeActive, onPlayerModeChange]);
-
-  const { tellFullscreen } = useZokoanimeBridge({
-    active: bridgeActive,
+  useAniEmbedBridge({
+    src: isAniEmbed ? iframeSrc : null,
     iframeRef,
-    wrapRef,
-    autoPlay,
-    autoSkip,
-    autoNext,
-    onReady: () => {
-      setIsPlayerLoading(false);
-    },
-    onProgress: ({ currentTime, duration }) => {
-      lastProgressRef.current = { currentTime, duration };
-      onWatchProgress?.(currentTime, duration);
-    },
-    onPause: () => {
-      const { currentTime, duration } = lastProgressRef.current;
-      if (currentTime > 0) onWatchProgress?.(currentTime, duration, true);
-    },
-    onSkipped: (msg) => {
-      const label = msg?.name === 'outro' ? 'Skipped outro' : 'Skipped intro';
-      setSkipNotice(label);
-    },
-    onEnded: (msg) => {
-      const { duration } = lastProgressRef.current;
+    onProgress: onWatchProgress,
+    onEnded: duration => {
       onEpisodeComplete?.(duration);
-      const shouldAdvance = Boolean(msg?.auto_next ?? livePrefsRef.current.autoNext);
-      if (shouldAdvance && livePrefsRef.current.onNext) {
-        keepPlayingRef.current = true;
-        livePrefsRef.current.onNext();
-      }
+      if (autoNext) navigateFromPlayer(onNext);
     },
-    onError: () => {
-      markServerFailed(current?.id);
-    },
+    onNext: () => navigateFromPlayer(onNext),
+    onPrev: () => navigateFromPlayer(onPrev),
+    onError: () => markServerFailed(current?.id),
   });
-
-  useEffect(() => {
-    if (!skipNotice) return undefined;
-    const t = setTimeout(() => setSkipNotice(null), 3000);
-    return () => clearTimeout(t);
-  }, [skipNotice]);
 
   // Fallback: if the player doesn't load in time, mark it and move to the next server.
   useEffect(() => {
-    if (!showRealPlayer || !isPlayerLoading || !current) return undefined;
+    if (!iframeSrc || !isPlayerLoading || !current) return undefined;
     const timer = setTimeout(() => {
       markServerFailed(current.id);
     }, PLAYER_LOAD_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [showRealPlayer, isPlayerLoading, current, markServerFailed]);
+  }, [iframeSrc, isPlayerLoading, current, markServerFailed]);
 
   // Reset per-anime state when switching anime.
   useEffect(() => {
@@ -205,40 +156,31 @@ const VideoPlayerSection = React.memo(({
     setIsPlayerLoading(false);
     setCurrentId(null);
     setFailedIds([]);
-    setSkipNotice(null);
-    lastProgressRef.current = { currentTime: 0, duration: 0 };
-  }, [animeDetails]);
+  }, [animeDetails?._id]);
 
   // Reset per-episode state; keep playing automatically if autoPlay or autoNext triggered the transition.
   useEffect(() => {
-    const shouldKeepPlaying = keepPlayingRef.current || Boolean(livePrefsRef.current.autoPlay);
+    const shouldKeepPlaying = keepPlayingRef.current || Boolean(autoPlayRef.current);
     keepPlayingRef.current = false;
     setFailedIds([]);
-    setSkipNotice(null);
-    lastProgressRef.current = { currentTime: 0, duration: 0 };
+    setCurrentId(null);
     setShowRealPlayer(shouldKeepPlaying);
     setIsPlayerLoading(shouldKeepPlaying);
-  }, [selectedEpisode]);
+  }, [selectedEpisode, animeDetails?._id]);
 
   return (
     <div className={`bg-[#18181B] border border-gray-800 rounded-lg overflow-hidden transition-all duration-300 ${isLightOff ? 'shadow-2xl shadow-red-500/20' : ''}`}>
       <div
         id="player-wrap"
-        ref={wrapRef}
         className={`aspect-video relative bg-black ${isLightOff ? 'relative z-50' : ''}`}
       >
-        {isPlayerLoading && (
+        {isPlayerLoading && current && (
           <div className="absolute inset-0 bg-black z-20" role="status" aria-label="Loading video">
             <div className="absolute inset-0 animate-pulse bg-gray-800/60" />
             <div className="absolute inset-x-6 bottom-6 space-y-3">
               <div className="h-1.5 w-full rounded-full bg-gray-700/70" />
               <div className="flex justify-between"><div className="h-4 w-24 rounded bg-gray-700/70" /><div className="h-4 w-16 rounded bg-gray-700/70" /></div>
             </div>
-          </div>
-        )}
-        {skipNotice && showRealPlayer && (
-          <div className="absolute top-3 right-3 z-30 bg-black/80 border border-white/20 text-white text-xs px-3 py-1.5 rounded-md pointer-events-none">
-            {skipNotice}
           </div>
         )}
         {showRealPlayer && iframeSrc ? (
@@ -249,14 +191,11 @@ const VideoPlayerSection = React.memo(({
             src={iframeSrc}
             title={`Video player: ${current.server}`}
             frameBorder="0"
-            sandbox={isZokoanime ? undefined : PLAYER_SANDBOX}
+            sandbox={PLAYER_SANDBOX}
             allow={PLAYER_ALLOW}
             referrerPolicy={PLAYER_REFERRER}
             allowFullScreen
-            onLoad={() => {
-              handlePlayerLoad();
-              if (isZokoanimeManaged) tellFullscreen();
-            }}
+            onLoad={handlePlayerLoad}
           />
         ) : sourcesStatus === 'loading' || sourcesStatus === 'idle' ? (
           <div className="w-full h-full flex items-center justify-center bg-black" role="status" aria-label="Loading video servers">
@@ -267,7 +206,7 @@ const VideoPlayerSection = React.memo(({
           <div className="w-full h-full flex items-center justify-center bg-black p-4">
             <div className="bg-black/70 p-4 rounded-lg text-center max-w-md">
               <h3 className="text-xl font-bold mb-2 text-white">{allFailed ? 'No server could load this episode' : 'Could not load the servers'}</h3>
-              <p className="text-gray-300 mb-4">{allFailed ? 'Every server timed out. Please try again in a moment.' : sourcesError}</p>
+              <p className="text-gray-300 mb-4">{allFailed ? 'Please try again in a moment.' : sourcesError}</p>
               <button type="button" onClick={retryAll} className="inline-flex items-center gap-2 bg-[#E50914] hover:bg-[#E50914]/90 text-white px-4 py-2 rounded-md">
                 <RotateCcw size={16} /> Try again
               </button>
@@ -305,7 +244,6 @@ const VideoPlayerSection = React.memo(({
               <button onClick={onToggleLight} className="flex items-center gap-1.5 hover:text-[#E50914] transition-colors"><Lightbulb size={16} /> Light</button>
               <ToggleSwitch id="auto-play" checked={autoPlay} onChange={onToggleAutoPlay} label="Auto Play" />
               <ToggleSwitch id="auto-next" checked={autoNext} onChange={onToggleAutoNext} label="Auto Next" />
-              <ToggleSwitch id="auto-skip" checked={autoSkip} onChange={handleToggleAutoSkip} label="Auto Skip" />
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <button onClick={onPrev} className="bg-gray-800/80 hover:bg-gray-700/80 border border-gray-600 px-3 py-1.5 rounded-md flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed" aria-label="Previous Episode" disabled={!onPrev}><ChevronLeft size={16} /> Prev</button>

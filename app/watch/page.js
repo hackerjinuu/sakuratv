@@ -20,8 +20,13 @@ import { usePageMeta } from '@/lib/usePageMeta';
 const WatchContent = () => {
   const [animeDetails, setAnimeDetails] = useState(null);
   const [recommendedAnime, setRecommendedAnime] = useState([]);
-  const [selectedEpisode, setSelectedEpisode] = useState(1);
-  usePageMeta(animeDetails && `${animeDetails.title_english || animeDetails.title} – Episode ${selectedEpisode}`, animeDetails?.background);
+  const searchParams = useSearchParams();
+  const animeId = searchParams.get('id');
+  const requestedEpisode = Number(searchParams.get('ep'));
+  const episodes = animeDetails?.episodes_list;
+  const selectedEpisode = episodes?.find(e => e.episode_number === requestedEpisode)?.episode_number
+    ?? episodes?.[0]?.episode_number ?? 1;
+  usePageMeta(animeDetails && `${animeDetails.title_english || animeDetails.title} - Episode ${selectedEpisode}`, animeDetails?.background);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [autoPlay, setAutoPlay] = useState(false);
@@ -29,15 +34,13 @@ const WatchContent = () => {
   const [isLightOff, setIsLightOff] = useState(false);
   const [selectedAnimeForMobile, setSelectedAnimeForMobile] = useState(null);
   const [showLoginPopup, setShowLoginPopup] = useState(false);
-  const [savedTime, setSavedTime] = useState(0);
+  const [resume, setResume] = useState(null);
   const lastSavedAtRef = useRef(0);
-  const latestZokoProgressRef = useRef({ currentTime: 0, duration: 0, dirty: false });
-  
-  const searchParams = useSearchParams();
+  const latestProgressRef = useRef({ currentTime: 0, duration: 0, dirty: false });
+
   const router = useRouter();
   const pathname = usePathname();
-  const animeId = searchParams.get('id');
-  
+
   const { isLoggedIn, watchlist: storeWatchlist, favorites: storeFavorites, toggleWatchlist, toggleFavorites, fetchUserData } = useProfileStore();
   const watchlist = useMemo(() => new Set(storeWatchlist.map(item => item._id)), [storeWatchlist]);
   const favorites = useMemo(() => new Set(storeFavorites.map(item => item._id)), [storeFavorites]);
@@ -66,16 +69,13 @@ const WatchContent = () => {
         const seen = new Set([details._id, ...(details.relatedByGenre || []).map(a => a._id)]);
         setRecommendedAnime([...related, ...popular.filter(a => !seen.has(a._id))].slice(0, 18));
       }
-      const epParam = searchParams.get('ep');
-      const initialEpisode = (epParam && details.episodes_list?.find(e => e.episode_number == epParam)) ? parseInt(epParam, 10) : details.episodes_list?.[0]?.episode_number || 1;
-      setSelectedEpisode(initialEpisode);
     } catch (err) {
       console.error("Failed to fetch anime data:", err);
       setError("Could not load anime details. Please try again later.");
     } finally {
       setLoading(false);
     }
-  }, [animeId, searchParams]);
+  }, [animeId]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -84,25 +84,30 @@ const WatchContent = () => {
   // Only player events establish playback. Opening a silent embed records
   // history without advancing the saved position or awarding watch time.
   useEffect(() => {
-    setSavedTime(0);
+    setResume(null);
     lastSavedAtRef.current = 0;
-    latestZokoProgressRef.current = { currentTime: 0, duration: 0, dirty: false };
-    if (!isLoggedIn || !animeId || !selectedEpisode || !animeDetails) return;
+    latestProgressRef.current = { currentTime: 0, duration: 0, dirty: false };
+    if (!isLoggedIn || !animeId || !selectedEpisode || animeDetails?._id !== animeId) return;
     let cancelled = false;
     ApiService.recordHistory(animeId, selectedEpisode);
 
-    ApiService.getProgress(animeId, selectedEpisode).then(p => {
-      if (!cancelled && !lastSavedAtRef.current && p?.currentTime) {
-        setSavedTime(p.currentTime);
-      }
-    });
+    // Limit the resume wait so an offline history API cannot block playback.
+    const finish = progress => {
+      if (cancelled) return;
+      clearTimeout(timer);
+      cancelled = true;
+      setResume({ animeId, episode: selectedEpisode, time: progress?.currentTime || 0 });
+    };
+    const timer = setTimeout(finish, 3000);
+    ApiService.getProgress(animeId, selectedEpisode).then(finish, () => finish());
 
     return () => {
       cancelled = true;
-      if (latestZokoProgressRef.current.dirty) {
-        const { currentTime, duration } = latestZokoProgressRef.current;
-        latestZokoProgressRef.current.dirty = false;
-        ApiService.saveProgress(animeId, selectedEpisode, Math.floor(currentTime), Math.floor(duration || fallbackDuration));
+      clearTimeout(timer);
+      if (latestProgressRef.current.dirty) {
+        const { currentTime, duration } = latestProgressRef.current;
+        latestProgressRef.current.dirty = false;
+        ApiService.saveProgress(animeId, selectedEpisode, Math.floor(currentTime), Math.floor(duration));
       }
     };
   }, [isLoggedIn, animeId, selectedEpisode, animeDetails]);
@@ -111,11 +116,11 @@ const WatchContent = () => {
     if (!isLoggedIn || !animeId || !selectedEpisode || !Number.isFinite(currentTime)) return;
     const fallbackDuration = animeDetails?.duration_min ? animeDetails.duration_min * 60 : 0;
     const effectiveDuration = Number.isFinite(duration) && duration > 0 ? duration : fallbackDuration;
-    latestZokoProgressRef.current = { currentTime, duration: effectiveDuration, dirty: true };
+    latestProgressRef.current = { currentTime, duration: effectiveDuration, dirty: true };
     const now = Date.now();
     if (!immediate && now - lastSavedAtRef.current < 20_000) return;
     lastSavedAtRef.current = now;
-    latestZokoProgressRef.current.dirty = false;
+    latestProgressRef.current.dirty = false;
     ApiService.saveProgress(animeId, selectedEpisode, Math.floor(currentTime), Math.floor(effectiveDuration));
   }, [isLoggedIn, animeId, selectedEpisode, animeDetails]);
 
@@ -125,7 +130,7 @@ const WatchContent = () => {
     const effectiveDuration = Number.isFinite(duration) && duration > 0 ? duration : fallbackDuration;
     if (effectiveDuration <= 0) return;
     lastSavedAtRef.current = Date.now();
-    latestZokoProgressRef.current = { currentTime: effectiveDuration, duration: effectiveDuration, dirty: false };
+    latestProgressRef.current = { currentTime: effectiveDuration, duration: effectiveDuration, dirty: false };
     ApiService.saveProgress(animeId, selectedEpisode, Math.floor(effectiveDuration), Math.floor(effectiveDuration));
   }, [isLoggedIn, animeId, selectedEpisode, animeDetails]);
 
@@ -146,7 +151,6 @@ const WatchContent = () => {
   }, [isLoggedIn, toggleFavorites]);
 
   const handleEpisodeSelect = useCallback((epNumber) => {
-    setSelectedEpisode(epNumber);
     const params = new URLSearchParams(searchParams);
     params.set('ep', epNumber);
     router.push(`${pathname}?${params.toString()}`, { scroll: false });
@@ -214,7 +218,7 @@ const WatchContent = () => {
                 onToggleAutoNext={handleToggleAutoNext}
                 onToggleLight={handleToggleLight}
                 isLightOff={isLightOff}
-                initialTime={savedTime}
+                initialTime={!isLoggedIn ? 0 : resume?.animeId === animeId && resume.episode === selectedEpisode ? resume.time : null}
                 onWatchProgress={handleWatchProgress}
                 onEpisodeComplete={handleEpisodeComplete}
               />
