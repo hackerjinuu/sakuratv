@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { render, screen, act, fireEvent } from '@testing-library/react';
-import Home from '@/app/page';
+import Home from '@/components/home/HomePage';
+import Page from '@/app/page';
 import Coming from '@/app/coming/page';
 import Watch from '@/app/watch/page';
 import { ApiService as home } from '@/components/home/shared';
@@ -41,6 +42,37 @@ test('Top Rated uses the paginated backend route', async () => {
   const request = vi.spyOn(home, 'request').mockResolvedValue([]);
   await home.getList('topRated', 2);
   expect(request).toHaveBeenCalledWith('/anime/top-rated?page=2&limit=18');
+});
+
+test('the public homepage includes titles without a second dashboard request or personal lists', async () => {
+  const getDashboard = vi.spyOn(home, 'getHomeDashboard');
+  const fetch = vi.fn().mockResolvedValue(Response.json({
+    trending: [{ _id: 'A', title: 'Cached title', image_url: '/example.jpg' }],
+    latest: [], topRated: [], popular: [], watchlist: ['private'], favorites: ['private'],
+  }));
+  vi.stubGlobal('fetch', fetch);
+  const initial = await Page();
+  expect(JSON.stringify(initial.props)).not.toContain('private');
+  expect(fetch.mock.calls[0][1].credentials).toBe('omit');
+  render(initial);
+  expect(screen.getByText('Cached title')).toBeTruthy();
+  expect(getDashboard).not.toHaveBeenCalled();
+});
+
+test('an offline prerender recovers through the existing browser dashboard', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  vi.spyOn(home, 'getHomeDashboard').mockResolvedValue({
+    trending: [{ _id: 'A', title: 'Recovered title', image_url: '/example.jpg' }],
+  });
+  render(await Page());
+  expect(await screen.findByText('Recovered title')).toBeTruthy();
+});
+
+test('the watch player mounts while recommendations are still pending', async () => {
+  vi.spyOn(player, 'getAnimeDetails').mockResolvedValue({ _id: 'anime1', episodes_list: [{ episode_number: 1 }] });
+  vi.spyOn(player, 'getList').mockReturnValue(new Promise(() => {}));
+  render(<Watch />);
+  expect(await screen.findByText('Playback event')).toBeTruthy();
 });
 
 test('an open homepage observes sign in and sign out without reloading', async () => {

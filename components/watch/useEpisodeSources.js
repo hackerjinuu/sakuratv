@@ -66,10 +66,33 @@ async function anilutSources(params, signal) {
   });
 }
 
+function mergeSources(sources) {
+  const seen = new Set();
+  const merged = [];
+  let ravokCount = 0;
+  for (const source of sources) {
+    if (!source?.embedUrl || seen.has(source.embedUrl)) continue;
+    seen.add(source.embedUrl);
+    const isMain = isRavokUrl(source.embedUrl);
+    if (isMain) ravokCount++;
+    const server = isMain
+      ? (ravokCount === 1 ? 'Anilut Main' : 'Anilut Main ' + ravokCount)
+      : source.server;
+    merged.push({ ...source, track: normalizeTrack(source), server, isMain });
+  }
+  const priority = s => {
+    if (s.provider === 'aniembed' || s.isMain) return 0;
+    if (s.provider === 'zokoanime') return 1;
+    return s.id.startsWith('anilut-') ? 3 : 2;
+  };
+  return merged.sort((a, b) => priority(a) - priority(b));
+}
+
 export function useEpisodeSources(anime, episodeNumber) {
   const animeId = anime?._id;
   const anilistId = anime?.anilist_id;
   const catalogId = anime?.anime_id;
+  const aniEmbedEnabled = anime?.aniEmbedEnabled;
   const title = (anime?.title_english || anime?.title || '').trim();
   const season = anime?.season_number || 0;
   const kind = anime?.type?.toLowerCase() === 'movie' ? 'movie' : 'series';
@@ -97,58 +120,41 @@ export function useEpisodeSources(anime, episodeNumber) {
 
     if ((Number.isSafeInteger(anilistId) && anilistId > 0)
       || (Number.isSafeInteger(catalogId) && catalogId > 0 && catalogId !== 10_000_000)) {
-      // Older APIs do not advertise the flag. Continue to work during the migration.
-      tasks.push(backend.catch(() => null).then(result => result?.aniEmbedEnabled === false
-        ? [] : resolveAniEmbed(anilistId, catalogId, Number(episodeNumber), signal)));
+      // Details from newer APIs already carry the provider policy. Older servers
+      // still need the episode response before we can safely enable AniEmbed.
+      if (aniEmbedEnabled === true) {
+        tasks.push(resolveAniEmbed(anilistId, catalogId, Number(episodeNumber), signal));
+      } else if (aniEmbedEnabled !== false) {
+        tasks.push(backend.catch(() => null).then(result => result?.aniEmbedEnabled === false
+          ? [] : resolveAniEmbed(anilistId, catalogId, Number(episodeNumber), signal)));
+      }
     }
 
-    Promise.allSettled(tasks)
-      .then(results => {
-        if (cancelled) return;
-        const anySucceeded = results.some(r => r.status === 'fulfilled');
-        if (!anySucceeded) {
-          const reason = results.find(r => r.status === 'rejected')?.reason;
-          const error = reason?.name === 'AbortError'
-            ? 'Video servers took too long to answer.'
-            : 'Video servers are unavailable. Please retry.';
-          setState({ key, status: 'error', sources: [], error });
-          return;
-        }
-
-        const seen = new Set();
-        const merged = [];
-        let ravokCount = 0;
-        for (const res of results) {
-          if (res.status !== 'fulfilled') continue;
-          for (const source of res.value) {
-            if (!source?.embedUrl || seen.has(source.embedUrl)) continue;
-            seen.add(source.embedUrl);
-            const ravok = isRavokUrl(source.embedUrl);
-            if (ravok) ravokCount += 1;
-            const track = normalizeTrack(source);
-            const server = ravok
-              ? (ravokCount === 1 ? 'Anilut Main' : `Anilut Main ${ravokCount}`)
-              : source.server;
-            merged.push({
-              ...source,
-              track,
-              server,
-              isMain: ravok,
-            });
-          }
-        }
-        const priority = s => {
-          if (s.provider === 'aniembed' || s.isMain) return 0;
-          if (s.provider === 'zokoanime') return 1;
-          return s.id.startsWith('anilut-') ? 3 : 2;
-        };
-        merged.sort((a, b) => priority(a) - priority(b));
-        setState({ key, status: 'ready', sources: merged, error: null });
-      })
-      .finally(() => clearTimeout(timer));
+    // Keep a slot per provider so arrival order never affects the final ordering.
+    const batches = [];
+    let remaining = tasks.length;
+    const publish = (index, sources) => {
+      if (cancelled) return;
+      if (sources) batches[index] = sources;
+      remaining--;
+      if (!remaining) clearTimeout(timer);
+      if (!remaining && !batches.length) {
+        const error = signal.aborted
+          ? 'Video servers took too long to answer.'
+          : 'Video servers are unavailable. Please retry.';
+        setState({ key, status: 'error', sources: [], error });
+        return;
+      }
+      const merged = mergeSources(batches.flat());
+      if (!merged.length && remaining) return;
+      setState({ key, status: 'ready', pending: remaining > 0, sources: merged, error: null });
+    };
+    tasks.forEach((task, index) => {
+      task.then(sources => publish(index, sources), () => publish(index, null));
+    });
 
     return () => { cancelled = true; clearTimeout(timer); controller.abort(); };
-  }, [animeId, anilistId, catalogId, episodeNumber, title, season, kind, attempt, key]);
+  }, [animeId, anilistId, catalogId, aniEmbedEnabled, episodeNumber, title, season, kind, attempt, key]);
 
   const retry = useCallback(() => setAttempt(a => a + 1), []);
   if (animeId && episodeNumber && state.key !== key) {

@@ -35,7 +35,7 @@ const VideoPlayerSection = React.memo(({
   onWatchProgress,
   onEpisodeComplete,
 }) => {
-  const { status: sourcesStatus, sources, error: sourcesError, retry: retrySources } = useEpisodeSources(animeDetails, selectedEpisode);
+  const { status: sourcesStatus, sources, pending, error: sourcesError, retry: retrySources } = useEpisodeSources(animeDetails, selectedEpisode);
   const [selectedTrack, setSelectedTrack] = useState(null);
   const [currentId, setCurrentId] = useState(null);
   const [failedIds, setFailedIds] = useState([]);
@@ -50,13 +50,13 @@ const VideoPlayerSection = React.memo(({
 
   // Start on AniEmbed, then respect the viewer's audio choice across episodes.
   const activeTrack = useMemo(() => {
-    if (sources.some(s => s.track === selectedTrack)) return selectedTrack;
+    if (selectedTrack && (pending || sources.some(s => s.track === selectedTrack))) return selectedTrack;
     if (sources.some(s => s.provider === 'aniembed' && s.track === 'sub')) return 'sub';
     for (const candidate of ['hindi', 'sub', 'dub']) {
       if (sources.some(s => s.track === candidate)) return candidate;
     }
     return selectedTrack || 'sub';
-  }, [sources, selectedTrack]);
+  }, [sources, selectedTrack, pending]);
 
   const trackSources = useMemo(
     () => sources.filter(s => s.track === activeTrack),
@@ -64,7 +64,7 @@ const VideoPlayerSection = React.memo(({
   );
 
   // The chosen server in the active track, or else the first one that hasn't failed.
-  const current = trackSources.find(s => s.id === currentId)
+  const current = trackSources.find(s => s.id === currentId && !failedIds.includes(s.id))
     || trackSources.find(s => !failedIds.includes(s.id))
     || null;
   const videoUrl = current?.embedUrl || null;
@@ -90,11 +90,22 @@ const VideoPlayerSection = React.memo(({
       setSwitchTime(playbackTime.current);
       setCurrentId(next.id);
       setIsPlayerLoading(true);
+    } else if (pending) {
+      setCurrentId(null);
+      setIsPlayerLoading(true);
     } else {
       setShowRealPlayer(false);
       setIsPlayerLoading(false);
     }
-  }, [trackSources, failedIds]);
+  }, [trackSources, failedIds, pending]);
+
+  // Once a player opens, later responses may add choices but must not replace it.
+  useEffect(() => {
+    if (iframeSrc && current) {
+      setSelectedTrack(current.track);
+      setCurrentId(current.id);
+    }
+  }, [iframeSrc, current]);
 
   const handlePlayClick = () => {
     if (videoUrl) {
@@ -216,7 +227,7 @@ const VideoPlayerSection = React.memo(({
             allowFullScreen
             onLoad={handlePlayerLoad}
           />
-        ) : sourcesStatus === 'loading' || sourcesStatus === 'idle' ? (
+        ) : sourcesStatus === 'loading' || sourcesStatus === 'idle' || (pending && !current) ? (
           <div className="w-full h-full flex items-center justify-center bg-black" role="status" aria-label="Loading video servers">
             <div className="absolute inset-0 animate-pulse bg-gray-800/60" />
             <p className="relative text-gray-300 text-sm">Loading servers...</p>

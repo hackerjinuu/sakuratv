@@ -322,6 +322,26 @@ describe('VideoPlayerSection', () => {
     expect(await screen.findByText('Video Not Available')).toBeTruthy();
   });
 
+  test('starts the approved player with both source APIs pending and adds late options without reloading', async () => {
+    let finishHindi, finishBackend;
+    apiJson.mockReturnValueOnce(new Promise(resolve => { finishBackend = resolve; }));
+    fetch.mockReturnValueOnce(new Promise(resolve => { finishHindi = resolve; }));
+    renderPlayer({ animeDetails: { ...catalogAnime, aniEmbedEnabled: true }, autoPlay: true });
+    const frame = await screen.findByTitle('Video player: AniEmbed (Sub)');
+    await act(async () => finishHindi(Response.json({ sources: [{ id: 'anilut-1', embedUrl: RAVOK }] })));
+    expect(screen.getByRole('button', { name: 'Hindi' }).disabled).toBe(false);
+    await act(async () => finishBackend({ sources: backups, allowedHosts: HOSTS }));
+    expect(screen.getByLabelText('Video server').options).toHaveLength(2);
+    expect(screen.getByTitle('Video player: AniEmbed (Sub)')).toBe(frame);
+  });
+
+  test('a slow Hindi request does not hold up the primary server on older APIs', async () => {
+    fetch.mockReturnValueOnce(new Promise(() => {}));
+    renderPlayer({ animeDetails: catalogAnime });
+    fireEvent.click(await screen.findByLabelText('Play video'));
+    expect(screen.getByTitle('Video player: AniEmbed (Sub)')).toBeTruthy();
+  });
+
   test('AniList imports still play when both other source APIs fail', async () => {
     apiJson.mockRejectedValueOnce(new Error('offline'));
     fetch.mockRejectedValueOnce(new Error('offline'));

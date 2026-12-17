@@ -50,34 +50,43 @@ const WatchContent = () => {
     if (token) fetchUserData();
   }, [fetchUserData]);
 
+  const requestId = useRef(null);
   const fetchData = useCallback(async () => {
+    const id = Symbol();
+    requestId.current = id;
     if (!animeId) {
       setError("No anime ID provided."); setLoading(false); return;
     }
     setLoading(true); setError(null);
     try {
       const details = await ApiService.getAnimeDetails(animeId);
+      if (id !== requestId.current) return;
       setAnimeDetails(details);
+      setLoading(false);
       // Recommendations come from anime that share this one's genres (the
       // sidebar shows the first few). The Popular list only fills in when
       // there aren't enough related titles.
       const related = (details.relatedByGenre || []).slice(7);
-      if (related.length >= 6) {
-        setRecommendedAnime(related.slice(0, 18));
-      } else {
-        const popular = await ApiService.getList('popular', 1, 18).catch(() => []);
-        const seen = new Set([details._id, ...(details.relatedByGenre || []).map(a => a._id)]);
-        setRecommendedAnime([...related, ...popular.filter(a => !seen.has(a._id))].slice(0, 18));
+      setRecommendedAnime(related.slice(0, 18));
+      if (related.length < 6) {
+        ApiService.getList('popular', 1, 18).then(popular => {
+          if (id !== requestId.current) return;
+          const seen = new Set([details._id, ...(details.relatedByGenre || []).map(a => a._id)]);
+          setRecommendedAnime([...related, ...popular.filter(a => !seen.has(a._id))].slice(0, 18));
+        }).catch(() => {}); // Recommendations are optional.
       }
     } catch (err) {
+      if (id !== requestId.current) return;
       console.error("Failed to fetch anime data:", err);
       setError("Could not load anime details. Please try again later.");
-    } finally {
       setLoading(false);
     }
   }, [animeId]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => {
+    fetchData();
+    return () => { requestId.current = null; };
+  }, [fetchData]);
 
   // --- Watch history & watch time ---
   // Opening an episode adds it to Watch History and fetches the saved position.
