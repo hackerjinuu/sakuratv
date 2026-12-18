@@ -1,8 +1,7 @@
 import { ANILUT_HOSTS } from './lib/anilutHosts.mjs';
-// Where the backend runs. The browser never talks to it directly: requests to
-// /api/* and /uploads/* on this site are forwarded there (same-origin, so the
-// login cookies are first-party).
-const BACKEND_ORIGIN = (process.env.BACKEND_ORIGIN || 'http://localhost:3001').replace(/\/$/, '');
+
+// API, /uploads and /admin are forwarded by App Router route handlers backed by
+// lib/backendProxy.js (supports primary -> fallback failover).
 
 // Video player domains the browser may load in iframes. Keep in sync with the
 // backend's EMBED_ALLOWED_HOSTS (a domain also allows its subdomains).
@@ -43,15 +42,6 @@ const nextConfig = {
       source: '/:action(reset-password|verify-email)',
       headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
     }];
-  },
-  async rewrites() {
-    return [
-      { source: '/api/:path*', destination: `${BACKEND_ORIGIN}/api/:path*` },
-      { source: '/uploads/:path*', destination: `${BACKEND_ORIGIN}/uploads/:path*` },
-      // Admin panel (served by the backend) on this origin, so its session cookie is first-party too.
-      { source: '/admin', destination: `${BACKEND_ORIGIN}/admin` },
-      { source: '/admin/admin.js', destination: `${BACKEND_ORIGIN}/admin/admin.js` },
-    ];
   },
   images: {
     // placehold.co (avatar and poster placeholders) serves SVG, which Next.js
