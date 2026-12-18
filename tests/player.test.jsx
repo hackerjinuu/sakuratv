@@ -224,6 +224,38 @@ describe('VideoPlayerSection', () => {
     }));
   });
 
+  test('a loaded AniEmbed error page without media falls back to the same Dub episode', async () => {
+    respondBackend(backups);
+    respond([]);
+    renderPlayer({ animeDetails: catalogAnime });
+    const play = await screen.findByLabelText('Play video');
+    fireEvent.click(screen.getByRole('button', { name: 'Dub' }));
+    vi.useFakeTimers();
+    fireEvent.click(play);
+    const frame = screen.getByTitle('Video player: AniEmbed (Dub)');
+    expect(new URL(frame.src).searchParams.get('lang')).toBe('dub');
+    fireEvent.load(frame);
+    send(frame, 'ready', {}, { origin: 'https://example.org' });
+    act(() => vi.advanceTimersByTime(PLAYER_LOAD_TIMEOUT_MS + 10));
+    expect(screen.getByTitle('Video player: Zokoanime (Dub)').src).toContain('/1/dub?');
+  });
+
+  test.each(['ready', 'play', 'progress'])('%s keeps AniEmbed active with a manual Sub backup', async name => {
+    respondBackend(backups);
+    respond([]);
+    renderPlayer({ animeDetails: catalogAnime });
+    const play = await screen.findByLabelText('Play video');
+    vi.useFakeTimers();
+    fireEvent.click(play);
+    const frame = screen.getByTitle('Video player: AniEmbed (Sub)');
+    fireEvent.load(frame);
+    send(frame, name, { currentTime: 20 });
+    act(() => vi.advanceTimersByTime(PLAYER_LOAD_TIMEOUT_MS + 10));
+    expect(screen.getByTitle('Video player: AniEmbed (Sub)')).toBe(frame);
+    fireEvent.click(screen.getByRole('button', { name: 'Try Zokoanime (Sub)' }));
+    expect(screen.getByTitle('Video player: Zokoanime (Sub)').src).toContain('/1/sub?');
+  });
+
   test('offers Zokoanime after AniEmbed for both tracks and keeps position on server changes', async () => {
     respondBackend(backups);
     respond([]);

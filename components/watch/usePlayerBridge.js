@@ -22,13 +22,23 @@ function playerEvent(origin, message) {
   }
 }
 
-export function usePlayerBridge({ src, iframeRef, onProgress, onEnded, onNext, onPrev, onError }) {
+export function usePlayerBridge({ src, iframeRef, onProgress, onEnded, onNext, onPrev, onError, startupTimeoutMs, onStartupTimeout, onReady }) {
   const callbacks = useRef({});
-  callbacks.current = { onProgress, onEnded, onNext, onPrev, onError };
+  callbacks.current = { onProgress, onEnded, onNext, onPrev, onError, onStartupTimeout, onReady };
 
   useEffect(() => {
     if (!src) return;
     const origin = new URL(src).origin;
+    // AniEmbed's no-provider page also fires iframe load. Wait for media events.
+    let timer = origin === ANIEMBED_ORIGIN && startupTimeoutMs
+      ? setTimeout(() => callbacks.current.onStartupTimeout?.(), startupTimeoutMs)
+      : null;
+    const mediaReady = () => {
+      if (timer === null) return;
+      clearTimeout(timer);
+      timer = null;
+      callbacks.current.onReady?.();
+    };
     let duration = 0;
     let lastTime = 0;
     let ended = false;
@@ -41,7 +51,11 @@ export function usePlayerBridge({ src, iframeRef, onProgress, onEnded, onNext, o
       const cb = callbacks.current;
       if (Number.isFinite(data?.duration) && data.duration > 0) duration = data.duration;
       switch (name) {
+        case 'ready':
+          mediaReady();
+          break;
         case 'play':
+          mediaReady();
           ended = false;
           break;
         case 'progress':
@@ -50,12 +64,14 @@ export function usePlayerBridge({ src, iframeRef, onProgress, onEnded, onNext, o
           const time = data?.currentTime ?? data?.time ?? data?.position
             ?? (name === 'pause' && lastTime > 0 ? lastTime : undefined);
           if (!ended && Number.isFinite(time) && time >= 0 && (!duration || time <= duration)) {
+            mediaReady();
             lastTime = time;
             cb.onProgress?.(time, duration, name !== 'progress');
           }
           break;
         }
         case 'ended':
+          mediaReady();
           if (!ended) {
             ended = true;
             cb.onEnded?.(duration);
@@ -68,6 +84,7 @@ export function usePlayerBridge({ src, iframeRef, onProgress, onEnded, onNext, o
           cb.onPrev?.();
           break;
         case 'error':
+          clearTimeout(timer);
           cb.onError?.();
           break;
         default:
@@ -76,6 +93,9 @@ export function usePlayerBridge({ src, iframeRef, onProgress, onEnded, onNext, o
     };
 
     window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [src, iframeRef]);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+    };
+  }, [src, iframeRef, startupTimeoutMs]);
 }

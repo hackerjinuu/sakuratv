@@ -15,8 +15,7 @@ import {
   isZokoanimePlayer,
 } from '@/lib/embed';
 
-// A cross-origin player can't report errors, so a player that hasn't loaded
-// in this time counts as failed and the next server is tried.
+// Allow time for AniEmbed media readiness or for other providers' iframe load.
 export const PLAYER_LOAD_TIMEOUT_MS = 15_000;
 
 const VideoPlayerSection = React.memo(({
@@ -69,6 +68,7 @@ const VideoPlayerSection = React.memo(({
     || null;
   const videoUrl = current?.embedUrl || null;
   const isAniEmbed = current?.provider === 'aniembed';
+  const backup = isAniEmbed && trackSources.find(s => s.provider === 'zokoanime' && !failedIds.includes(s.id));
   const isZokoanime = current?.provider === 'zokoanime' && isZokoanimePlayer(videoUrl);
   const allFailed = trackSources.length > 0 && trackSources.every(s => failedIds.includes(s.id));
 
@@ -91,6 +91,7 @@ const VideoPlayerSection = React.memo(({
       setCurrentId(next.id);
       setIsPlayerLoading(true);
     } else if (pending) {
+      setSwitchTime(playbackTime.current);
       setCurrentId(null);
       setIsPlayerLoading(true);
     } else {
@@ -133,6 +134,9 @@ const VideoPlayerSection = React.memo(({
     const firstInTrack = sources.find(s => s.track === track && !failedIds.includes(s.id))
       || sources.find(s => s.track === track);
     setCurrentId(firstInTrack?.id || null);
+    if (firstInTrack && failedIds.includes(firstInTrack.id)) {
+      setFailedIds(ids => ids.filter(id => id !== firstInTrack.id));
+    }
     if (showRealPlayer && firstInTrack) setIsPlayerLoading(true);
   }, [sources, failedIds, showRealPlayer, activeTrack]);
 
@@ -153,6 +157,12 @@ const VideoPlayerSection = React.memo(({
   usePlayerBridge({
     src: isAniEmbed || isZokoanime ? iframeSrc : null,
     iframeRef,
+    startupTimeoutMs: PLAYER_LOAD_TIMEOUT_MS,
+    onReady: handlePlayerLoad,
+    onStartupTimeout: () => {
+      // Leave a loaded frame accessible if no same-language alternative exists.
+      if (isPlayerLoading || backup) markServerFailed(current?.id);
+    },
     onProgress: (position, duration, immediate) => {
       playbackTime.current = position;
       onWatchProgress?.(position, duration, immediate);
@@ -168,12 +178,12 @@ const VideoPlayerSection = React.memo(({
 
   // Fallback: if the player doesn't load in time, mark it and move to the next server.
   useEffect(() => {
-    if (!iframeSrc || !isPlayerLoading || !current) return undefined;
+    if (isAniEmbed || !iframeSrc || !isPlayerLoading || !current) return undefined;
     const timer = setTimeout(() => {
       markServerFailed(current.id);
     }, PLAYER_LOAD_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [iframeSrc, isPlayerLoading, current, markServerFailed]);
+  }, [isAniEmbed, iframeSrc, isPlayerLoading, current, markServerFailed]);
 
   // Reset per-anime state when switching anime.
   useEffect(() => {
@@ -292,7 +302,12 @@ const VideoPlayerSection = React.memo(({
               onSelectTrack={handleSelectTrack}
             />
           </div>
-          {trackSources.length > 1 && (
+          {iframeSrc && backup ? (
+            <button type="button" onClick={() => handleSelectServer(backup.id)}
+              className="rounded-lg border border-pink-400/50 px-4 py-2 text-sm text-pink-200 hover:bg-pink-500/20">
+              Try {backup.server}
+            </button>
+          ) : trackSources.length > 1 && (
             <div className="bg-red-900/30 text-red-300 border border-red-500/30 p-3 rounded-lg"><p className="text-sm">If the current server doesn&apos;t work, please try other servers.</p></div>
           )}
         </div>
